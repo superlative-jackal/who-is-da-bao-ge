@@ -537,7 +537,7 @@ class DaBaoGeGame {
     const center = { x: 0, y: 0 };
 
     joyZone.addEventListener('touchstart', (e) => {
-      if (e.target === $('tbtn-jump')) return;
+      if (e.target === $('tbtn-swap')) return;
       e.preventDefault();
       const t = e.changedTouches[0];
       joyTouchId = t.identifier;
@@ -602,10 +602,11 @@ class DaBaoGeGame {
     });
     $('tbtn-swap').addEventListener('touchstart', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       if (!this.player || this.modeId === 'sword_only') return;
       this._switchSlot((this.player.slot % 3) + 1);
     });
-    $('tbtn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); if (!this._isPlayerFrozen()) this._tryJump(); });
+    $('tbtn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryJump(); });
     $('tbtn-dash').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryDash(); });
     $('tbtn-skill').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryHeroSkill(); });
 
