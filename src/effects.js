@@ -52,23 +52,41 @@ export class EffectsManager {
     if (totalLen < 0.1) return;
     dir.normalize();
 
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorInt,
-      transparent: true,
-      opacity: 1.0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const boltLen = Math.min(2.6, totalLen * 0.45);
-    const mesh = new THREE.Mesh(this._unitCyl, mat);
-    mesh.scale.set(0.036, boltLen, 0.036);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    mesh.position.copy(start).addScaledVector(dir, boltLen * 0.5);
-    this.scene.add(mesh);
+    const boltLen = Math.min(5.5, totalLen * 0.65);
+    const group = new THREE.Group();
 
-    const speed = 155;
-    const life = Math.max(0.06, Math.min(0.35, totalLen / speed));
-    this.items.push({ mesh, vel: dir.multiplyScalar(speed), life, maxLife: life, type: 'fly' });
+    const outer = new THREE.Mesh(
+      this._unitCyl,
+      new THREE.MeshBasicMaterial({
+        color: colorInt,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    outer.scale.set(0.058, boltLen, 0.058);
+
+    const core = new THREE.Mesh(
+      this._unitCyl,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 1.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    core.scale.set(0.022, boltLen * 0.92, 0.022);
+
+    group.add(outer, core);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    group.position.copy(start).addScaledVector(dir, boltLen * 0.5);
+    this.scene.add(group);
+
+    const speed = 115;
+    const life = Math.max(0.08, Math.min(0.48, totalLen / speed));
+    this.items.push({ mesh: group, vel: dir.multiplyScalar(speed), life, maxLife: life, type: 'fly' });
   }
 
   addSwordSlashArc(pos, yaw, isVertical, colorInt) {
@@ -235,7 +253,8 @@ export class EffectsManager {
       it.life -= dt;
       if (it.life <= 0) {
         this.scene.remove(it.mesh);
-        it.mesh.material.dispose();
+        if (it.mesh.material) it.mesh.material.dispose();
+        else it.mesh.traverse((c) => { if (c.material) c.material.dispose(); });
         this.items.splice(i, 1);
         continue;
       }
@@ -244,7 +263,9 @@ export class EffectsManager {
         it.mesh.material.opacity = 1 - t;
       } else if (it.type === 'fly') {
         it.mesh.position.addScaledVector(it.vel, dt);
-        it.mesh.material.opacity = Math.max(0.15, 1 - t * 0.6);
+        const op = Math.max(0.2, 1 - t * 0.5);
+        if (it.mesh.material) it.mesh.material.opacity = op;
+        else it.mesh.traverse((c) => { if (c.material) c.material.opacity = op; });
       } else if (it.type === 'slash') {
         it.mesh.position.addScaledVector(it.vel, dt);
         it.mesh.scale.setScalar(1 + t * 0.55);

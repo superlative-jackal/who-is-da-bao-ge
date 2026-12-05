@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <script type="importmap">
     {
       "imports": {
@@ -185,9 +185,11 @@
             <div class="ammo-line">
               <span id="hud-ammo-text">🔫 30</span>
               <span id="hud-nade-text">💣 5</span>
+              <span id="hud-heat-text" class="hidden">🔥过热</span>
             </div>
           </div>
         </div>
+        <div id="kill-feed"></div>
       </div>
 
       <!-- Top-Center: Compact Scoreboard -->
@@ -204,11 +206,13 @@
           <button id="btn-endround" class="btn-mini hidden" title="结束本局">⏹</button>
           <button id="btn-hud-menu" class="btn-mini">⚙</button>
         </div>
+        <div id="skill-timer-box" class="hidden"></div>
       </div>
     </div>
 
     <div id="timestop-banner" class="hidden">⏸ 时停生效中</div>
     <div id="warmup-banner" class="hidden">⏳ 热身中（暂不计分）· 等待房主点击右上角「▶ 开局」</div>
+    <div id="top-record-banner" class="hidden"></div>
     <div id="global-announce-banner" class="hidden"></div>
 
     <div id="announcer-banner" class="hidden">
@@ -234,12 +238,21 @@
       </div>
       <div id="aim-zone"></div>
       <div class="touch-btns">
+        <button id="tbtn-descend" class="t-btn descend hidden">⬇ 降</button>
         <button id="tbtn-aim" class="t-btn aim">🎯 瞄准</button>
         <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
         <button id="tbtn-skill" class="t-btn skill">✨ 技能<small id="tbtn-skill-cd"></small></button>
         <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺<small id="tbtn-dash-cd"></small></button>
         <button id="tbtn-throw" class="t-btn throw">🔫 攻击</button>
       </div>
+    </div>
+
+    <!-- Custom Touch Layout Editor Toolbar -->
+    <div id="layout-editor-bar" class="hidden">
+      <span>拖动任意按键调整位置 · 点击选中调大小：</span>
+      <input id="layout-size-slider" type="range" min="0.65" max="1.5" step="0.05" value="1" />
+      <button id="btn-layout-reset" class="btn-mini">↺ 默认</button>
+      <button id="btn-layout-save" class="btn-mini active">💾 保存</button>
     </div>
   </div>
 
@@ -259,6 +272,7 @@
       </p>
       <div class="pause-btns">
         <button id="btn-resume" class="btn-deploy">继续游戏</button>
+        <button id="btn-customize-layout" class="btn-secondary">🎛 自定义按键位置与大小</button>
         <button id="btn-back-lobby" class="btn-secondary">返回大厅</button>
       </div>
     </div>
@@ -280,6 +294,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=8"></script>
+  <script type="module" src="./src/game.js?v=9"></script>
 </body>
 </html>

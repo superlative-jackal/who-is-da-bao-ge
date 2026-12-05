@@ -25,7 +25,7 @@ export const HEROES = [
     speed: 9.8,
     jumpForce: 10.5,
     dash: { name: '重甲短距冲撞', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
-    skill: { name: '光学隐身 + 假替身', desc: '隐身 10 秒并在原地留下假替身（一碰即碎，30秒冷却）。', cooldown: 30.0 },
+    skill: { name: '光学隐身 + 假替身', desc: '隐身 10 秒（带 30% 减伤）并在原地留下假替身（一碰即碎，30秒冷却）。', cooldown: 30.0 },
   },
   {
     id: 'shadow',
@@ -53,7 +53,7 @@ export const HEROES = [
     speed: 9.8,
     jumpForce: 10.5,
     dash: { name: '量子短距跃迁', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
-    skill: { name: '免伤量子护盾', desc: '开启 7 秒绝对免伤护盾，免疫一切伤害（30秒冷却）。', cooldown: 30.0 },
+    skill: { name: '免伤量子护盾', desc: '开启 10 秒绝对免伤护盾，免疫一切伤害（30秒冷却）。', cooldown: 30.0 },
   },
 ];
 
