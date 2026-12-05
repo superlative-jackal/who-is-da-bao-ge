@@ -163,13 +163,16 @@
         <div class="score-pill">
           <div><small>击杀</small><strong id="hud-kills">0</strong></div>
           <div><small>阵亡</small><strong id="hud-deaths">0</strong></div>
+          <button id="btn-timestop" class="btn-mini hidden">⏸ 时停</button>
           <button id="btn-hud-menu" class="btn-mini">菜单</button>
         </div>
         <div class="radar-wrap">
-          <canvas id="radar-canvas" width="110" height="110"></canvas>
+          <canvas id="radar-canvas" width="90" height="90"></canvas>
         </div>
       </div>
     </div>
+
+    <div id="timestop-banner" class="hidden">⏸ 房主已开启全场时停 (再次点击解除)</div>
 
     <div id="announcer-banner" class="hidden">
       <div id="announcer-title">BOOM!</div>
@@ -197,18 +200,13 @@
         </div>
       </div>
 
-      <div class="hud-skills">
-        <div class="hud-skill-slot" id="slot-dash">
-          <div class="sk-key">S</div>
-          <div class="sk-cd-mask" id="cd-dash"></div>
-          <div class="sk-name" id="hud-dash-name">长距冲刺</div>
-        </div>
-      </div>
-
       <div class="hud-ammo-panel">
+        <div id="limited-weapons" class="wslot-mini">
+          <span class="w-pill active" id="wpill-1">1 手雷</span>
+          <span class="w-pill" id="wpill-2">2 长剑</span>
+        </div>
         <div class="ammo-count">💣 <span id="hud-nades">5</span></div>
-        <div class="weapon-sub" id="hud-nade-sub">左键 / G 丢雷 · 地图可拾取</div>
-        <div class="controls-mini">WAD移动 · 空格跳 · S冲刺 · 左键丢雷 · V视角</div>
+        <div class="controls-mini" id="hud-ctrl-hint">WAD移动 · 空格跳 · S冲刺 · 右键瞄准 · 1/2切武器</div>
       </div>
     </div>
 
@@ -219,9 +217,11 @@
       </div>
       <div id="aim-zone"></div>
       <div class="touch-btns">
+        <button id="tbtn-aim" class="t-btn aim">🎯 瞄准</button>
+        <button id="tbtn-swap" class="t-btn swap">🗡 切剑</button>
         <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
         <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺</button>
-        <button id="tbtn-throw" class="t-btn throw">💣 丢雷</button>
+        <button id="tbtn-throw" class="t-btn throw">💣 攻击</button>
       </div>
     </div>
   </div>
@@ -248,6 +248,7 @@
   <div id="gameover-modal" class="hidden">
     <div class="modal-card">
       <h2 id="go-title">对局结束</h2>
+      <div id="go-rankings" class="go-rankings"></div>
       <div class="go-stats">
         <div><span>本局击杀</span><strong id="go-kills">0</strong></div>
         <div><span>阵亡次数</span><strong id="go-deaths">0</strong></div>

@@ -137,7 +137,22 @@ async def handle_ws(reader, writer, query_str):
                 await send_room_state(room_id)
             elif mtype == "start_match" and pid == room["host"]:
                 await broadcast_room(room_id, {"type": "match_start", "mode": room["mode"]})
-            elif mtype in ("state", "throw_nade", "damage", "respawn"):
+            elif mtype == "kick" and pid == room["host"]:
+                target_pid = msg.get("targetId")
+                if target_pid in room["clients"] and target_pid != pid:
+                    tc = room["clients"].pop(target_pid)
+                    await ws_send(tc["writer"], {"type": "kicked"})
+                    try:
+                        tc["writer"].close()
+                    except Exception:
+                        pass
+                    await broadcast_room(room_id, {"type": "player_left", "playerId": target_pid})
+                    await send_room_state(room_id)
+            elif mtype == "time_stop" and pid == room["host"]:
+                await broadcast_room(room_id, {"type": "time_stop", "active": bool(msg.get("active"))})
+            elif mtype == "match_over":
+                await broadcast_room(room_id, {"type": "match_over", "rankings": msg.get("rankings", [])})
+            elif mtype in ("state", "throw_nade", "damage", "kill", "respawn", "leave_match", "sword_slash"):
                 msg["from"] = pid
                 await broadcast_room(room_id, msg, exclude_pid=pid)
     except (asyncio.IncompleteReadError, ConnectionResetError):

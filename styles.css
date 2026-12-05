@@ -245,3 +245,56 @@ html, body {
   #joy-zone { bottom: 66px; }
   .touch-btns { bottom: 72px; }
 }
+
+/* ==================== COMPACT EDGE HUD & NEW FEATURES ==================== */
+.hud-top { top: 6px; left: 8px; right: 8px; gap: 6px; }
+.hud-match-card, .score-pill, .radar-wrap { padding: 4px 8px; border-radius: 8px; }
+.match-mode { font-size: 10px; }
+.match-wave { font-size: 13px; }
+.match-sub { font-size: 10px; }
+.sb-chip { padding: 3px 7px; font-size: 11px; border-radius: 8px; }
+.sb-chip img { width: 22px; height: 22px; }
+.hud-bottom { bottom: 6px; left: 8px; right: 8px; }
+.hud-hero-panel { padding: 5px 9px; gap: 8px; }
+.hud-hero-panel img { width: 34px; height: 40px; }
+.hud-hero-name { font-size: 11px; margin-bottom: 2px; }
+.bar-wrap { width: 120px; height: 15px; }
+.bar-wrap span { font-size: 10px; line-height: 15px; }
+.hud-ammo-panel { padding: 5px 10px; }
+.ammo-count { font-size: 22px; }
+.controls-mini { font-size: 9px; }
+
+.wslot-mini { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 2px; }
+.w-pill {
+  font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+  background: rgba(255,255,255,0.08); color: var(--muted); border: 1px solid rgba(255,255,255,0.12);
+}
+.w-pill.active { background: rgba(255,154,46,0.28); color: #fff; border-color: var(--amber); }
+
+#timestop-banner {
+  position: absolute; top: 14%; left: 50%; transform: translateX(-50%);
+  background: rgba(45, 226, 255, 0.22); border: 2px solid var(--cyan);
+  color: #fff; font-weight: 900; font-size: 18px; padding: 8px 22px; border-radius: 12px;
+  backdrop-filter: blur(8px); box-shadow: 0 0 24px rgba(45,226,255,0.4);
+}
+
+.rp-item { justify-content: space-between; }
+.rp-left { display: flex; align-items: center; gap: 6px; }
+.btn-kick {
+  padding: 2px 7px; font-size: 11px; font-weight: 800; border-radius: 5px;
+  background: rgba(255,46,85,0.25); color: #ff8aa0; border: 1px solid #ff2e55; cursor: pointer;
+}
+.btn-kick:hover { background: #ff2e55; color: #fff; }
+
+.t-btn.aim { width: 54px; height: 54px; background: rgba(255,212,71,0.25); border-color: #ffd447; font-size: 12px; }
+.t-btn.aim.active { background: rgba(255,212,71,0.65); }
+.t-btn.swap { width: 54px; height: 54px; background: rgba(180,100,255,0.28); border-color: #b86bff; font-size: 12px; }
+
+.go-rankings { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; text-align: left; }
+.rank-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.06); padding: 6px 10px; border-radius: 8px; font-size: 13px;
+}
+.rank-row.top1 { border: 1px solid #ffd447; background: rgba(255,212,71,0.12); }
+.rank-left { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.rank-left img { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; object-position: top; }
