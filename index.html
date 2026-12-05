@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>谁是大爆哥 // 306大学四人寝·手雷大作战</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
+  <link rel="stylesheet" href="styles.css?v=4" />
   <script type="importmap">
     {
       "imports": {
@@ -17,6 +17,11 @@
 <body>
   <div id="canvas-wrap"></div>
   <div id="damage-vignette"></div>
+  <div id="scope-overlay">
+    <div class="scope-ring"></div>
+    <div class="scope-cross-h"></div>
+    <div class="scope-cross-v"></div>
+  </div>
   <div id="floating-numbers"></div>
 
   <!-- Portrait Orientation Prompt for Mobile -->
@@ -34,20 +39,19 @@
       <div class="brand-block">
         <div class="brand-tag">306 · IKUN之家 // GIANT 4-PERSON DORM</div>
         <h1>谁是<span class="accent-amber">大爆哥</span></h1>
-        <p class="brand-sub">巨型大学四人寝 · 纯手雷爆破竞技（1V1人机 / 4人联机）</p>
+        <p class="brand-sub">巨型大学四人寝 · 枪械/手雷/长剑/专属技能大乱斗</p>
       </div>
 
       <div class="header-actions">
-        <!-- Mode Toggle: Limited vs Infinite -->
         <div class="cfg-group">
-          <span class="cfg-label">手雷模式</span>
+          <span class="cfg-label">游戏模式</span>
           <div class="seg-row">
-            <button class="mode-btn active" data-mode="limited">有限手雷 (5颗/2雷死)</button>
-            <button class="mode-btn" data-mode="infinite">无限手雷 (250血/5雷死)</button>
+            <button class="mode-btn active" data-mode="limited">有限手雷</button>
+            <button class="mode-btn" data-mode="infinite">无限模式</button>
+            <button class="mode-btn" data-mode="sword_only">纯击剑</button>
           </div>
         </div>
 
-        <!-- Play Type: AI 1v1 vs Online Room (Max 4) -->
         <div class="cfg-group">
           <span class="cfg-label">对战方式</span>
           <div class="seg-row">
@@ -59,26 +63,28 @@
     </header>
 
     <div class="lobby-main">
-      <!-- Left: 4 Real-Photo Heroes -->
       <aside class="hero-roster">
         <div class="section-label">选择你的角色 (照片四人)</div>
         <div id="hero-cards" class="hero-cards"></div>
       </aside>
 
-      <!-- Center: 3D Preview + Squad Photo -->
       <div class="stage-spacer">
         <div class="stage-hint">🖱️/👆 拖动旋转查看 3D 真人角色</div>
         <div class="squad-badge">
           <img src="./assets/textures/dorm_squad.jpg" alt="306宿舍" />
           <div>
             <div class="sq-title">306 大学四人寝战场</div>
-            <div class="sq-sub">只有手雷 + 长距冲刺 · 谁才是真正的大爆哥？</div>
+            <div class="sq-sub">双层床楼梯可登顶 · 东南西北四向复活带3秒无敌</div>
           </div>
         </div>
       </div>
 
-      <!-- Right: Match Setup & Deploy -->
       <aside class="hero-dossier">
+        <div class="name-input-row">
+          <label for="player-name-input">对战昵称 ID</label>
+          <input id="player-name-input" type="text" maxlength="12" placeholder="输入你的ID" />
+        </div>
+
         <div class="dossier-top">
           <img id="dossier-portrait" src="" alt="Hero" />
           <div class="dossier-id">
@@ -88,25 +94,30 @@
           </div>
         </div>
 
-        <!-- Skill & Loadout Summary -->
         <div class="skills-list">
           <div class="skill-item">
-            <div class="skill-key">💣</div>
+            <div class="skill-key">⚔</div>
             <div>
-              <div class="skill-name">唯一武器：高爆破片手雷</div>
-              <div class="skill-desc" id="nade-rule-desc">初始 5 颗手雷，地图可拾取，约 2 颗全中炸死！</div>
+              <div class="skill-name">武器配置</div>
+              <div class="skill-desc" id="nade-rule-desc"></div>
             </div>
           </div>
           <div class="skill-item">
             <div class="skill-key">S</div>
             <div>
-              <div class="skill-name" id="skill-dash-name">长距冲刺</div>
+              <div class="skill-name" id="skill-dash-name">短距冲刺 (5s)</div>
               <div class="skill-desc" id="skill-dash-desc"></div>
+            </div>
+          </div>
+          <div class="skill-item">
+            <div class="skill-key">E</div>
+            <div>
+              <div class="skill-name" id="skill-e-name">专属技能 (30s)</div>
+              <div class="skill-desc" id="skill-e-desc"></div>
             </div>
           </div>
         </div>
 
-        <!-- AI 1v1 Config -->
         <div id="ai-panel" class="setup-box">
           <div class="cfg-label">人机 1V1 设置</div>
           <div class="seg-row">
@@ -123,11 +134,10 @@
           </select>
         </div>
 
-        <!-- Online Room Panel (Up to 4 players) -->
         <div id="online-panel" class="setup-box hidden">
           <div class="room-head">
-            <span>房间号：<strong id="room-code-label">----</strong> (<span id="room-count">1</span>/4人)</span>
-            <button id="btn-copy-link" class="btn-mini">🔗 复制分享链接</button>
+            <span>房间：<strong id="room-code-label">----</strong> (<span id="room-count">1</span>/4人)</span>
+            <button id="btn-copy-link" class="btn-mini">🔗 复制链接</button>
           </div>
           <div id="room-players" class="room-players"></div>
           <div id="room-status-hint" class="room-hint">等待房主开始对局...</div>
@@ -135,12 +145,12 @@
 
         <div class="launch-controls">
           <button id="btn-deploy" class="btn-deploy">
-            <span id="btn-deploy-text">立即开炸 (开始 1V1)</span>
-            <small>CLICK TO THROW GRENADES</small>
+            <span id="btn-deploy-text">立即开战 (开始 1V1)</span>
+            <small>READY TO BATTLE IN DORM 306</small>
           </button>
           <div class="audio-toggle-row">
             <label><input type="checkbox" id="chk-bgm" checked /> 配乐</label>
-            <label><input type="checkbox" id="chk-touch" /> 触控按键</label>
+            <label><input type="checkbox" id="chk-touch" /> 触控</label>
             <label><input type="checkbox" id="chk-tps" /> 第三人称</label>
           </div>
         </div>
@@ -151,31 +161,58 @@
   <!-- ==================== IN-GAME HUD ==================== -->
   <div id="game-hud" class="hidden">
     <div class="hud-top">
-      <div class="hud-match-card">
-        <span class="match-mode" id="hud-mode-label">有限手雷</span> ·
-        <span class="match-wave" id="hud-room-label">人机 1V1</span>
+      <!-- Top-Left: Mode + HP Bar + Weapon Pills + Ammo (Compact!) -->
+      <div id="hud-top-left-stack">
+        <div class="hud-match-card">
+          <span class="match-mode" id="hud-mode-label">有限手雷</span> ·
+          <span class="match-wave" id="hud-room-label">人机 1V1</span>
+        </div>
+        <div class="hud-vitals-compact">
+          <img id="hud-avatar" src="" alt="Hero" />
+          <div>
+            <div class="hud-hero-name" id="hud-hero-name">FROST-01</div>
+            <div class="bar-wrap hp">
+              <div class="bar-fill" id="hud-hp-fill"></div>
+              <span id="hud-hp-text">100 / 100</span>
+            </div>
+          </div>
+          <div class="ammo-mini-box">
+            <div id="weapon-pills" class="wslot-mini">
+              <span class="w-pill active" id="wpill-1">1枪</span>
+              <span class="w-pill" id="wpill-2">2雷</span>
+              <span class="w-pill" id="wpill-3">3剑</span>
+            </div>
+            <div class="ammo-line">
+              <span id="hud-ammo-text">🔫 30</span>
+              <span id="hud-nade-text">💣 5</span>
+            </div>
+          </div>
+        </div>
       </div>
 
+      <!-- Top-Center: Compact Scoreboard -->
       <div id="scoreboard-bar"></div>
 
+      <!-- Top-Right: Kills/Deaths + Host Powers + Menu -->
       <div class="hud-top-right">
         <div class="score-pill">
-          <div><small>击杀</small><strong id="hud-kills">0</strong></div>
-          <div><small>阵亡</small><strong id="hud-deaths">0</strong></div>
+          <div><small>杀</small><strong id="hud-kills">0</strong></div>
+          <div><small>死</small><strong id="hud-deaths">0</strong></div>
+          <button id="btn-ghost" class="btn-mini hidden">👻 幽灵</button>
           <button id="btn-timestop" class="btn-mini hidden">⏸ 时停</button>
+          <button id="btn-announce" class="btn-mini hidden">📢 通告</button>
+          <button id="btn-endround" class="btn-mini hidden">⏹ 结束</button>
           <button id="btn-hud-menu" class="btn-mini">菜单</button>
-        </div>
-        <div class="radar-wrap">
-          <canvas id="radar-canvas" width="90" height="90"></canvas>
         </div>
       </div>
     </div>
 
-    <div id="timestop-banner" class="hidden">⏸ 房主已开启全场时停 (再次点击解除)</div>
+    <div id="timestop-banner" class="hidden">⏸ 时停生效中</div>
+    <div id="global-announce-banner" class="hidden"></div>
 
     <div id="announcer-banner" class="hidden">
       <div id="announcer-title">BOOM!</div>
-      <div id="announcer-sub">双爆击杀</div>
+      <div id="announcer-sub">击杀</div>
     </div>
 
     <div id="crosshair">
@@ -185,42 +222,24 @@
       <div class="ch-line ch-right"></div>
       <div class="ch-dot"></div>
       <div id="hitmarker"><span></span><span></span><span></span><span></span></div>
-    </div>
-
-    <div class="hud-bottom">
-      <div class="hud-hero-panel">
-        <img id="hud-avatar" src="" alt="Hero" />
-        <div class="hud-vitals">
-          <div class="hud-hero-name" id="hud-hero-name">FROST-01</div>
-          <div class="bar-wrap hp">
-            <div class="bar-fill" id="hud-hp-fill"></div>
-            <span id="hud-hp-text">HP 100 / 100</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="hud-ammo-panel">
-        <div id="limited-weapons" class="wslot-mini">
-          <span class="w-pill active" id="wpill-1">1 手雷</span>
-          <span class="w-pill" id="wpill-2">2 长剑</span>
-        </div>
-        <div class="ammo-count">💣 <span id="hud-nades">5</span></div>
-        <div class="controls-mini" id="hud-ctrl-hint">WAD移动 · 空格跳 · S冲刺 · 右键瞄准 · 1/2切武器</div>
-      </div>
+      <div id="reload-ring" class="hidden">换弹中...</div>
     </div>
 
     <!-- Mobile Landscape Touch Controls -->
     <div id="touch-controls" class="hidden">
       <div id="joy-zone">
         <div id="joy-base"><div id="joy-knob"></div></div>
+        <!-- Jump button moved to bottom-right of joystick -->
+        <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
       </div>
       <div id="aim-zone"></div>
       <div class="touch-btns">
         <button id="tbtn-aim" class="t-btn aim">🎯 瞄准</button>
-        <button id="tbtn-swap" class="t-btn swap">🗡 切剑</button>
-        <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
-        <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺</button>
-        <button id="tbtn-throw" class="t-btn throw">💣 攻击</button>
+        <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
+        <!-- Skill button placed at old Jump button position -->
+        <button id="tbtn-skill" class="t-btn skill">✨ 技能<small id="tbtn-skill-cd"></small></button>
+        <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺<small id="tbtn-dash-cd"></small></button>
+        <button id="tbtn-throw" class="t-btn throw">🔫 攻击</button>
       </div>
     </div>
   </div>
@@ -231,10 +250,13 @@
       <h2>暂停中 // 谁是大爆哥</h2>
       <p class="pause-tips">
         <span><b>WAD / 摇杆</b> 移动</span>
-        <span><b>SPACE / 跳</b> 跳跃</span>
-        <span><b>S / 冲刺</b> 长距离冲刺</span>
-        <span><b>左键 / 丢雷</b> 投掷手雷</span>
-        <span><b>V</b> 切换第一/第三人称</span>
+        <span><b>SPACE / 跳</b> 二段跳</span>
+        <span><b>S / 冲刺</b> 短距冲刺(5s)</span>
+        <span><b>E / 技能</b> 英雄技能(30s)</span>
+        <span><b>左键 / 攻击</b> 开枪/丢雷/挥剑</span>
+        <span><b>右键 / 瞄准</b> 开镜瞄准(6发死)</span>
+        <span><b>1 / 2 / 3</b> 切枪/雷/剑</span>
+        <span><b>R / V</b> 换弹 / 切换视角</span>
       </p>
       <div class="pause-btns">
         <button id="btn-resume" class="btn-deploy">继续游戏</button>
@@ -259,6 +281,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=3"></script>
+  <script type="module" src="./src/game.js?v=4"></script>
 </body>
 </html>

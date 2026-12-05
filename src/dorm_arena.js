@@ -8,16 +8,16 @@ export class GiantDormArena {
 
     this.colliders = []; // Array<THREE.Box3>
     this.rayMeshes = [];
-    this.jumpPads = [];
     this.pickups = [];
+    this.medkits = [];
     this.fanGroup = null;
 
-    // 4 spawn corners for up to 4 players
+    // 4 spawn points: East, South, West, North (东、南、西、北)
     this.spawnPoints = [
-      new THREE.Vector3(0, 0.2, 23),
-      new THREE.Vector3(0, 0.2, -23),
-      new THREE.Vector3(-24, 0.2, 0),
-      new THREE.Vector3(24, 0.2, 0),
+      new THREE.Vector3(28, 0.2, 0),
+      new THREE.Vector3(0, 0.2, 24),
+      new THREE.Vector3(-28, 0.2, 0),
+      new THREE.Vector3(0, 0.2, -24),
     ];
   }
 
@@ -131,6 +131,21 @@ export class GiantDormArena {
       this._addBox(0.3, 1.6, 10, b.x + b.side * 5.8, 10.2, b.z, metalMat);
       // Giant Books on desk
       this._addBox(1.8, 1.4, 2.2, b.x + b.side * 2.5, 5.2, b.z + 3.5, bedSheetMat);
+
+      // Walkable Staircase from Floor (y=0) -> Desk (y=4.2) -> Upper Bunk (y=9.0)
+      const stairX = b.x + b.side * 7.2;
+      for (let step = 0; step < 9; step++) {
+        const sh = (step + 1) * 0.48;
+        const sz = b.z + 6.5 - step * 1.1;
+        this._addBox(2.2, sh, 1.2, stairX, sh / 2, sz, metalMat);
+      }
+      // Second flight from Desk (y=4.2) to Upper Bunk (y=9.0)
+      const stair2X = b.x + b.side * 4.5;
+      for (let step = 0; step < 9; step++) {
+        const sh = 4.2 + (step + 1) * 0.54;
+        const sz = b.z - 5.2 + step * 1.05;
+        this._addBox(1.8, sh - 4.2, 1.15, stair2X, 4.2 + (sh - 4.2) / 2, sz, woodMat);
+      }
     }
 
     // Giant Central Dorm Table + 4 Stools (great central cover!)
@@ -160,23 +175,26 @@ export class GiantDormArena {
     }
     this.group.add(this.fanGroup);
 
-    // Jump Pads (to leap onto the giant desks & upper bunks!)
-    const padCoords = [
-      new THREE.Vector3(-15, 0.1, -17),
-      new THREE.Vector3(-15, 0.1, 14),
-      new THREE.Vector3(15, 0.1, -17),
-      new THREE.Vector3(15, 0.1, 14),
-      new THREE.Vector3(0, 0.1, -9),
-      new THREE.Vector3(0, 0.1, 9),
-    ];
-    for (const pos of padCoords) {
-      const pad = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.5, 1.7, 0.2, 24),
-        new THREE.MeshStandardMaterial({ color: 0x102238, emissive: 0x2eff9c, emissiveIntensity: 1.5 })
+    // Random Health Packs (active in ALL modes!)
+    for (let i = 0; i < 4; i++) {
+      const mk = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.65, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x18e060, emissiveIntensity: 0.7 })
       );
-      pad.position.copy(pos);
-      this.group.add(pad);
-      this.jumpPads.push({ pos, radius: 1.7, boostY: 19.5 });
+      const cross1 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.7, 0.2),
+        new THREE.MeshBasicMaterial({ color: 0x18ff66 })
+      );
+      const cross2 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.7, 0.55),
+        new THREE.MeshBasicMaterial({ color: 0x18ff66 })
+      );
+      mk.add(box, cross1, cross2);
+      const pos = this._randomOpenFloorPos();
+      mk.position.copy(pos);
+      this.group.add(mk);
+      this.medkits.push({ mesh: mk, pos, active: true, respawnTimer: 0 });
     }
 
     // Grenade Supply Pickups (for Limited Grenade Mode!)
@@ -207,6 +225,16 @@ export class GiantDormArena {
     }
   }
 
+  _randomOpenFloorPos() {
+    for (let t = 0; t < 20; t++) {
+      const x = (Math.random() - 0.5) * 44;
+      const z = (Math.random() - 0.5) * 38;
+      if (Math.abs(x) < 7 && Math.abs(z) < 5) continue;
+      return new THREE.Vector3(x, 0.65, z);
+    }
+    return new THREE.Vector3(0, 0.65, 12);
+  }
+
   setPickupsVisible(visible) {
     for (const pk of this.pickups) {
       pk.mesh.visible = visible && pk.active;
@@ -215,6 +243,20 @@ export class GiantDormArena {
 
   update(dt, time, pickupsEnabled) {
     if (this.fanGroup) this.fanGroup.rotation.y += dt * 2.2;
+    for (const mk of this.medkits) {
+      if (!mk.active) {
+        mk.respawnTimer -= dt;
+        if (mk.respawnTimer <= 0) {
+          mk.active = true;
+          mk.pos.copy(this._randomOpenFloorPos());
+          mk.mesh.position.copy(mk.pos);
+          mk.mesh.visible = true;
+        }
+      } else {
+        mk.mesh.rotation.y += dt * 1.6;
+        mk.mesh.position.y = mk.pos.y + Math.sin(time * 3.2 + mk.pos.x) * 0.14;
+      }
+    }
     for (const pk of this.pickups) {
       if (!pickupsEnabled) {
         pk.mesh.visible = false;
