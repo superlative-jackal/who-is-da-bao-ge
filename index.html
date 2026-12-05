@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <script type="importmap">
     {
       "imports": {
@@ -193,16 +193,16 @@
       <!-- Top-Center: Compact Scoreboard -->
       <div id="scoreboard-bar"></div>
 
-      <!-- Top-Right: Kills/Deaths + Host Powers + Menu -->
+      <!-- Top-Right: Compact Kills/Deaths + Icon Host Powers + Menu -->
       <div class="hud-top-right">
         <div class="score-pill">
           <div><small>杀</small><strong id="hud-kills">0</strong></div>
           <div><small>死</small><strong id="hud-deaths">0</strong></div>
-          <button id="btn-ghost" class="btn-mini hidden">👻 幽灵</button>
-          <button id="btn-timestop" class="btn-mini hidden">⏸ 时停</button>
-          <button id="btn-announce" class="btn-mini hidden">📢 通告</button>
-          <button id="btn-endround" class="btn-mini hidden">⏹ 结束</button>
-          <button id="btn-hud-menu" class="btn-mini">菜单</button>
+          <button id="btn-ghost" class="btn-mini hidden" title="幽灵模式">👻</button>
+          <button id="btn-timestop" class="btn-mini hidden" title="全场时停">⏸</button>
+          <button id="btn-announce" class="btn-mini hidden" title="全服通告">📢</button>
+          <button id="btn-endround" class="btn-mini hidden" title="结束本局">⏹</button>
+          <button id="btn-hud-menu" class="btn-mini">⚙</button>
         </div>
       </div>
     </div>
@@ -281,6 +281,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=4"></script>
+  <script type="module" src="./src/game.js?v=5"></script>
 </body>
 </html>

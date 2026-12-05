@@ -60,9 +60,9 @@ class DaBaoGeGame {
     this.heroModels = {};
     this.gunVMs = {};
     this.gunVMLeft = {};
-    this.grenadeVM = this._buildGrenadeViewmodel();
-    this.swordVM = this._buildSwordViewmodel(1);
-    this.swordVMLeft = this._buildSwordViewmodel(-1);
+    this.grenadeVMs = {};
+    this.swordVMs = {};
+    this.swordVMLeft = {};
 
     this.lobbyStage = new THREE.Group();
     this.lobbyStage.position.set(0, 4.45, 0);
@@ -158,15 +158,15 @@ class DaBaoGeGame {
     return g;
   }
 
-  _buildGrenadeViewmodel() {
+  _buildGrenadeViewmodel(colorInt = 0x8aa856) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 14, 12),
       new THREE.MeshStandardMaterial({ color: 0x4b5d34, roughness: 0.5, metalness: 0.35 })
     );
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.078, 0.012, 8, 20),
-      new THREE.MeshBasicMaterial({ color: 0x8aa856 })
+      new THREE.TorusGeometry(0.078, 0.014, 8, 20),
+      new THREE.MeshBasicMaterial({ color: colorInt })
     );
     ring.rotation.x = Math.PI / 2;
     g.add(body, ring);
@@ -174,7 +174,7 @@ class DaBaoGeGame {
     return g;
   }
 
-  _buildSwordViewmodel(side = 1) {
+  _buildSwordViewmodel(colorInt = 0x2de2ff, side = 1) {
     const g = new THREE.Group();
     const hilt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.02, 0.02, 0.22, 10),
@@ -182,12 +182,12 @@ class DaBaoGeGame {
     );
     const guard = new THREE.Mesh(
       new THREE.BoxGeometry(0.14, 0.025, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0xff9a2e, emissive: 0xff7b1c, emissiveIntensity: 0.9 })
+      new THREE.MeshStandardMaterial({ color: colorInt, emissive: colorInt, emissiveIntensity: 1.0 })
     );
     guard.position.y = 0.11;
     const blade = new THREE.Mesh(
       new THREE.BoxGeometry(0.032, 0.78, 0.012),
-      new THREE.MeshStandardMaterial({ color: 0xdff8ff, emissive: 0x2de2ff, emissiveIntensity: 1.8, metalness: 0.9, roughness: 0.1 })
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: colorInt, emissiveIntensity: 2.0, metalness: 0.9, roughness: 0.1 })
     );
     blade.position.y = 0.50;
     g.add(hilt, guard, blade);
@@ -196,28 +196,43 @@ class DaBaoGeGame {
     return g;
   }
 
-  _makeNameSprite(name, colorHex = '#ffffff') {
+  _makeNameSprite(name, colorHex = '#ffffff', kills = 0, isTop = false) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 64;
+    c.width = 280;
+    c.height = 68;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(8, 12, 24, 0.72)';
-    ctx.roundRect(8, 10, 240, 44, 10);
+    ctx.fillStyle = isTop ? 'rgba(42, 30, 4, 0.85)' : 'rgba(8, 12, 24, 0.74)';
+    ctx.roundRect(8, 10, 264, 46, 10);
     ctx.fill();
-    ctx.strokeStyle = colorHex;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = isTop ? '#ffd447' : colorHex;
+    ctx.lineWidth = isTop ? 4 : 3;
     ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = isTop ? '#ffd447' : '#ffffff';
+    ctx.font = 'bold 23px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(name, 128, 32);
+    const label = isTop ? `👑 ${name} · ${kills}杀` : `${name} · ${kills}杀`;
+    ctx.fillText(label, 140, 33);
     const tex = new THREE.CanvasTexture(c);
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true });
     const sp = new THREE.Sprite(mat);
-    sp.scale.set(1.6, 0.4, 1);
-    sp.position.y = 2.15;
+    sp.name = 'NameTag';
+    sp.scale.set(1.75, 0.42, 1);
+    sp.position.y = 2.18;
     return sp;
+  }
+
+  _updateOverheadTag(group, name, colorHex, kills, isTop) {
+    if (!group) return;
+    const old = group.getObjectByName('NameTag');
+    if (old) {
+      if (old.material.map) old.material.map.dispose();
+      old.material.dispose();
+      group.remove(old);
+    }
+    group.add(this._makeNameSprite(name, colorHex, kills, isTop));
+    const gold = group.getObjectByName('GoldAura');
+    if (gold) gold.visible = isTop;
   }
 
   _loadHeroAssets() {
@@ -228,6 +243,9 @@ class DaBaoGeGame {
       this.heroModels[h.id] = this._buildPhoto3DHero(h, tex);
       this.gunVMs[h.id] = this._buildGunViewmodel(h.colorInt, 1);
       this.gunVMLeft[h.id] = this._buildGunViewmodel(h.colorInt, -1);
+      this.grenadeVMs[h.id] = this._buildGrenadeViewmodel(h.colorInt);
+      this.swordVMs[h.id] = this._buildSwordViewmodel(h.colorInt, 1);
+      this.swordVMLeft[h.id] = this._buildSwordViewmodel(h.colorInt, -1);
     }
 
     const ped = new THREE.Mesh(
@@ -300,6 +318,24 @@ class DaBaoGeGame {
     shieldSphere.position.y = 1.0;
     shieldSphere.visible = false;
     group.add(shieldSphere);
+
+    // Golden Aura for Top Killer (👑 最多击杀者金光特效)
+    const goldAura = new THREE.Group();
+    goldAura.name = 'GoldAura';
+    const goldRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 0.96, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd447, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    goldRing.rotation.x = -Math.PI / 2;
+    goldRing.position.y = 0.04;
+    const goldLight = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.9, 2.2, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd447, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    goldLight.position.y = 1.1;
+    goldAura.add(goldRing, goldLight);
+    goldAura.visible = false;
+    group.add(goldAura);
 
     group.scale.setScalar(1.38);
     return group;
@@ -689,9 +725,9 @@ class DaBaoGeGame {
           rp.deaths = msg.deaths ?? rp.deaths;
         }
       } else if (msg.type === 'throw_nade') {
-        this._spawnGrenade(new THREE.Vector3(msg.x, msg.y, msg.z), new THREE.Vector3(msg.vx, msg.vy, msg.vz), msg.from);
+        this._spawnGrenade(new THREE.Vector3(msg.x, msg.y, msg.z), new THREE.Vector3(msg.vx, msg.vy, msg.vz), msg.from, msg.color || 0x8aa856);
       } else if (msg.type === 'sword_slash') {
-        this.effects.addShockwave(new THREE.Vector3(msg.x, msg.y + 1.0, msg.z), 0x2de2ff, 4.2, 0.22);
+        this.effects.addSwordSlashArc(new THREE.Vector3(msg.x, msg.y + 1.0, msg.z), msg.yaw || 0, !!msg.isVertical, msg.color || 0x2de2ff);
       } else if (msg.type === 'damage' && msg.target === this.myPid) {
         this._damagePlayer(msg.amount, msg.from);
       } else if (msg.type === 'kill') {
@@ -841,10 +877,10 @@ class DaBaoGeGame {
     for (const h of HEROES) {
       this.camera.remove(this.gunVMs[h.id]);
       this.camera.remove(this.gunVMLeft[h.id]);
+      this.camera.remove(this.grenadeVMs[h.id]);
+      this.camera.remove(this.swordVMs[h.id]);
+      this.camera.remove(this.swordVMLeft[h.id]);
     }
-    this.camera.remove(this.grenadeVM);
-    this.camera.remove(this.swordVM);
-    this.camera.remove(this.swordVMLeft);
 
     const hero = HEROES[this.selectedHeroIdx];
     const mode = GAME_MODES[this.modeId];
@@ -884,6 +920,7 @@ class DaBaoGeGame {
       swordCd: 0,
       swordSwing: 0,
       swordIsVertical: true,
+      lastSwingVertical: true,
       dashCd: 0,
       dashTimer: 0,
       dashDir: new THREE.Vector3(),
@@ -900,9 +937,9 @@ class DaBaoGeGame {
 
     this.camera.add(this.gunVMs[hero.id]);
     this.camera.add(this.gunVMLeft[hero.id]);
-    this.camera.add(this.grenadeVM);
-    this.camera.add(this.swordVM);
-    this.camera.add(this.swordVMLeft);
+    this.camera.add(this.grenadeVMs[hero.id]);
+    this.camera.add(this.swordVMs[hero.id]);
+    this.camera.add(this.swordVMLeft[hero.id]);
     this._switchSlot(this.player.slot);
 
     $('weapon-pills').classList.toggle('hidden', mode.swordOnly);
@@ -969,12 +1006,15 @@ class DaBaoGeGame {
     for (const h of HEROES) {
       this.gunVMs[h.id].visible = false;
       this.gunVMLeft[h.id].visible = false;
+      this.grenadeVMs[h.id].visible = false;
+      this.swordVMs[h.id].visible = false;
+      this.swordVMLeft[h.id].visible = false;
     }
     this.gunVMs[hId].visible = !this.isTPS && this.player.slot === 1;
     this.gunVMLeft[hId].visible = !this.isTPS && this.player.slot === 1 && dual;
-    this.grenadeVM.visible = !this.isTPS && this.player.slot === 2;
-    this.swordVM.visible = !this.isTPS && this.player.slot === 3;
-    this.swordVMLeft.visible = !this.isTPS && this.player.slot === 3 && dual;
+    this.grenadeVMs[hId].visible = !this.isTPS && this.player.slot === 2;
+    this.swordVMs[hId].visible = !this.isTPS && this.player.slot === 3;
+    this.swordVMLeft[hId].visible = !this.isTPS && this.player.slot === 3 && dual;
     if (this.player.tpsModel) this.player.tpsModel.visible = this.isTPS;
   }
 
@@ -1000,10 +1040,10 @@ class DaBaoGeGame {
     for (const h of HEROES) {
       this.camera.remove(this.gunVMs[h.id]);
       this.camera.remove(this.gunVMLeft[h.id]);
+      this.camera.remove(this.grenadeVMs[h.id]);
+      this.camera.remove(this.swordVMs[h.id]);
+      this.camera.remove(this.swordVMLeft[h.id]);
     }
-    this.camera.remove(this.grenadeVM);
-    this.camera.remove(this.swordVM);
-    this.camera.remove(this.swordVMLeft);
     this.lobbyStage.visible = true;
     $('game-hud').classList.add('hidden');
     $('pause-modal').classList.add('hidden');
@@ -1166,7 +1206,7 @@ class DaBaoGeGame {
       }
     }
 
-    this.effects.addTracer(muzzle, endPt, p.hero.colorInt, 0.028, 0.09);
+    this.effects.addFlyingTracer(muzzle, endPt, p.hero.colorInt);
   }
 
   _swingSword() {
@@ -1178,16 +1218,17 @@ class DaBaoGeGame {
     p.swordCd = 0.48 * dualMult;
     p.swordSwing = 1.0;
     const isVertical = p.swordIsVertical;
+    p.lastSwingVertical = isVertical;
     p.swordIsVertical = !p.swordIsVertical;
     this.audio.playKnifeSlash();
 
     const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
-    const slashCenter = p.pos.clone().addScaledVector(fwd, 1.8);
-    slashCenter.y += 1.0;
-    this.effects.addShockwave(slashCenter, isVertical ? 0x2de2ff : 0xff9a2e, isVertical ? 3.2 : 4.4, 0.22);
+    const slashCenter = p.pos.clone().addScaledVector(fwd, 1.5);
+    slashCenter.y += 1.15;
+    this.effects.addSwordSlashArc(slashCenter, p.yaw, isVertical, p.hero.colorInt);
 
     if (this.playType === 'online') {
-      this._wsSend({ type: 'sword_slash', x: slashCenter.x, y: p.pos.y, z: slashCenter.z });
+      this._wsSend({ type: 'sword_slash', x: slashCenter.x, y: p.pos.y, z: slashCenter.z, yaw: p.yaw, isVertical, color: p.hero.colorInt });
     }
 
     // Vertical: 90° front cone (dot >= 0.707); Horizontal: 180° front cone (dot >= 0)
@@ -1228,21 +1269,28 @@ class DaBaoGeGame {
     const vel = dir.multiplyScalar(27);
     vel.y += 5.5;
 
-    this._spawnGrenade(start, vel, 'me');
+    this._spawnGrenade(start, vel, 'me', p.hero.colorInt);
     if (this.playType === 'online') {
-      this._wsSend({ type: 'throw_nade', x: start.x, y: start.y, z: start.z, vx: vel.x, vy: vel.y, vz: vel.z });
+      this._wsSend({ type: 'throw_nade', x: start.x, y: start.y, z: start.z, vx: vel.x, vy: vel.y, vz: vel.z, color: p.hero.colorInt });
     }
   }
 
-  _spawnGrenade(pos, vel, owner) {
-    // Olive-green / brownish-green grenade (褐绿色)
-    const mesh = new THREE.Mesh(
+  _spawnGrenade(pos, vel, owner, colorInt = 0x8aa856) {
+    // Olive-green body + hero-colored glowing ring
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
       new THREE.SphereGeometry(0.22, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0x4b5d34, emissive: 0x2a361a, emissiveIntensity: 0.9, roughness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x4b5d34, emissive: 0x2a361a, emissiveIntensity: 0.7, roughness: 0.5 })
     );
-    mesh.position.copy(pos);
-    this.scene.add(mesh);
-    this.grenades.push({ mesh, vel, life: 1.25, owner });
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.04, 8, 16),
+      new THREE.MeshBasicMaterial({ color: colorInt })
+    );
+    ring.rotation.x = Math.PI / 2;
+    g.add(body, ring);
+    g.position.copy(pos);
+    this.scene.add(g);
+    this.grenades.push({ mesh: g, vel, life: 1.25, owner, colorInt });
   }
 
   _isBlockedByWall(fromPos, toPos) {
@@ -1516,10 +1564,24 @@ class DaBaoGeGame {
       this.camera.updateProjectionMatrix();
     }
 
-    // Sword swing animation
-    this.swordVM.rotation.set(-0.45 - p.swordSwing * 1.35, 0.15 + p.swordSwing * 0.7, 0.2);
-    this.swordVM.position.set(0.34 - p.swordSwing * 0.18, -0.34, -0.48 - p.swordSwing * 0.15);
-    this.swordVMLeft.rotation.set(-0.45 - p.swordSwing * 1.35, -0.15 - p.swordSwing * 0.7, -0.2);
+    // Sword swing animation (Vertical top-to-bottom vs Horizontal right-to-left)
+    const swR = this.swordVMs[p.hero.id];
+    const swL = this.swordVMLeft[p.hero.id];
+    if (p.swordSwing > 0) {
+      if (p.lastSwingVertical) {
+        swR.rotation.set(0.3 - (1 - p.swordSwing) * 1.85, 0.05, 0.0);
+        swR.position.set(0.28, -0.22 - (1 - p.swordSwing) * 0.25, -0.52);
+        swL.rotation.set(0.3 - (1 - p.swordSwing) * 1.85, -0.05, 0.0);
+      } else {
+        swR.rotation.set(-0.2, -1.2 + (1 - p.swordSwing) * 2.4, 1.38);
+        swR.position.set(0.36 - (1 - p.swordSwing) * 0.45, -0.30, -0.52);
+        swL.rotation.set(-0.2, 1.2 - (1 - p.swordSwing) * 2.4, -1.38);
+      }
+    } else {
+      swR.rotation.set(-0.45, 0.15, 0.2);
+      swR.position.set(0.34, -0.34, -0.48);
+      swL.rotation.set(-0.45, -0.15, -0.2);
+    }
 
     this.cameraShake = Math.max(0, this.cameraShake - dt * 1.8);
     const sx = (Math.random() - 0.5) * this.cameraShake * 0.45;
@@ -1602,7 +1664,7 @@ class DaBaoGeGame {
         const aim = targetPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * diff.aimJitter, 0.8, (Math.random() - 0.5) * diff.aimJitter));
         const dir = aim.sub(start).normalize();
         const vel = dir.multiplyScalar(23); vel.y += 5.5;
-        this._spawnGrenade(start, vel, 'ai');
+        this._spawnGrenade(start, vel, 'ai', ai.hero.colorInt);
       } else if (dist < 42 && !this._isBlockedByWall(ai.group.position, targetPos)) {
         // AI shoots gun!
         const origin = ai.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
@@ -1731,6 +1793,26 @@ class DaBaoGeGame {
       d.className = 'sb-chip';
       d.innerHTML = `<img src="${c.img}" /><div><div>${c.name} ${c.k}杀</div><div class="sb-hp"><div style="width:${Math.max(0, c.hp * 100)}%"></div></div></div>`;
       sb.appendChild(d);
+    }
+
+    // Update overhead 3D kill tags & golden aura for top killer
+    let maxKills = p.kills;
+    if (this.ai) maxKills = Math.max(maxKills, this.ai.kills);
+    for (const rp of this.remotePlayers.values()) {
+      if (rp.inMatch) maxKills = Math.max(maxKills, rp.kills);
+    }
+    const refreshTag = (group, name, colorHex, k, cacheObj) => {
+      const isTop = maxKills > 0 && k === maxKills;
+      if (cacheObj._tagKills !== k || cacheObj._tagTop !== isTop) {
+        cacheObj._tagKills = k;
+        cacheObj._tagTop = isTop;
+        this._updateOverheadTag(group, name, colorHex, k, isTop);
+      }
+    };
+    refreshTag(p.tpsModel, this.playerName, p.hero.colorHex, p.kills, p);
+    if (this.ai) refreshTag(this.ai.group, `${this.ai.hero.shortName}[AI]`, this.ai.hero.colorHex, this.ai.kills, this.ai);
+    for (const rp of this.remotePlayers.values()) {
+      if (rp.inMatch) refreshTag(rp.group, rp.name, rp.hero.colorHex, rp.kills, rp);
     }
   }
 

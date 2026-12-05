@@ -46,6 +46,59 @@ export class EffectsManager {
     this.items.push({ mesh, life, maxLife: life, type: 'fade' });
   }
 
+  addFlyingTracer(start, end, colorInt) {
+    const dir = new THREE.Vector3().subVectors(end, start);
+    const totalLen = dir.length();
+    if (totalLen < 0.1) return;
+    dir.normalize();
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const boltLen = Math.min(2.6, totalLen * 0.45);
+    const mesh = new THREE.Mesh(this._unitCyl, mat);
+    mesh.scale.set(0.036, boltLen, 0.036);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    mesh.position.copy(start).addScaledVector(dir, boltLen * 0.5);
+    this.scene.add(mesh);
+
+    const speed = 155;
+    const life = Math.max(0.06, Math.min(0.35, totalLen / speed));
+    this.items.push({ mesh, vel: dir.multiplyScalar(speed), life, maxLife: life, type: 'fly' });
+  }
+
+  addSwordSlashArc(pos, yaw, isVertical, colorInt) {
+    const geo = new THREE.RingGeometry(1.3, 2.35, 22, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(pos);
+    // Orient along player's facing yaw
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    mesh.position.addScaledVector(fwd, 1.1);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = yaw + Math.PI * 0.5;
+    if (isVertical) {
+      mesh.rotation.x = 0;
+      mesh.rotation.z = 0;
+    } else {
+      mesh.rotation.x = Math.PI / 2;
+      mesh.rotation.y = yaw + Math.PI * 0.5;
+    }
+    this.scene.add(mesh);
+    this.items.push({ mesh, vel: fwd.multiplyScalar(8.5), life: 0.24, maxLife: 0.24, type: 'slash' });
+  }
+
   addShockwave(pos, colorInt, maxRadius = 8, life = 0.45) {
     const mat = new THREE.MeshBasicMaterial({
       color: colorInt,
@@ -188,6 +241,13 @@ export class EffectsManager {
       }
       const t = 1 - it.life / it.maxLife;
       if (it.type === 'fade') {
+        it.mesh.material.opacity = 1 - t;
+      } else if (it.type === 'fly') {
+        it.mesh.position.addScaledVector(it.vel, dt);
+        it.mesh.material.opacity = Math.max(0.15, 1 - t * 0.6);
+      } else if (it.type === 'slash') {
+        it.mesh.position.addScaledVector(it.vel, dt);
+        it.mesh.scale.setScalar(1 + t * 0.55);
         it.mesh.material.opacity = 1 - t;
       } else if (it.type === 'ring') {
         const s = 0.5 + it.maxRadius * t;

@@ -395,3 +395,24 @@ html, body {
 .t-btn.skill { width: 52px; height: 52px; background: rgba(46, 255, 156, 0.3); border-color: var(--emerald); font-size: 11px; flex-direction: column; }
 .t-btn small { font-size: 9px; color: #ffd447; }
 .btn-mini.active { background: rgba(45, 226, 255, 0.35); border-color: var(--cyan); color: #fff; }
+
+/* ==================== V5: MICRO CORNER HUD ==================== */
+.hud-top { top: 3px; left: 4px; right: 4px; gap: 4px; }
+#hud-top-left-stack { gap: 2px; }
+.hud-match-card { padding: 2px 6px; font-size: 9px; border-radius: 6px; }
+.hud-vitals-compact { padding: 3px 6px; gap: 5px; border-radius: 7px; }
+.hud-vitals-compact img { display: none; }
+.hud-hero-name { font-size: 10px; margin-bottom: 1px; }
+.bar-wrap { width: 84px; height: 11px; }
+.bar-wrap span { font-size: 8px; line-height: 11px; padding-left: 4px; }
+.ammo-mini-box { margin-left: 2px; gap: 1px; }
+.w-pill { font-size: 9px; padding: 1px 5px; }
+.ammo-line { font-size: 10px; gap: 4px; }
+
+.score-pill { padding: 2px 6px; gap: 5px; border-radius: 7px; }
+.score-pill small { font-size: 8px; }
+.score-pill strong { font-size: 11px; }
+.score-pill .btn-mini { padding: 3px 6px; font-size: 11px; border-radius: 6px; }
+.sb-chip { padding: 2px 5px; font-size: 9px; border-radius: 6px; }
+.sb-chip img { width: 16px; height: 16px; }
+.sb-chip .sb-hp { width: 32px; height: 3px; }
