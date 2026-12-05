@@ -1,0 +1,227 @@
+import * as THREE from 'three';
+
+export class EffectsManager {
+  constructor(scene) {
+    this.scene = scene;
+    this.items = [];
+    this.particles = [];
+    this.domLayer = document.getElementById('floating-numbers');
+
+    this._unitCyl = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+    this._unitRing = new THREE.RingGeometry(0.75, 1.0, 32);
+    this._unitSphere = new THREE.SphereGeometry(1, 16, 12);
+    this._unitBox = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  }
+
+  clear() {
+    for (const it of this.items) {
+      this.scene.remove(it.mesh);
+    }
+    this.items.length = 0;
+    for (const p of this.particles) {
+      this.scene.remove(p.mesh);
+    }
+    this.particles.length = 0;
+    if (this.domLayer) this.domLayer.innerHTML = '';
+  }
+
+  addTracer(start, end, colorInt, radius = 0.032, life = 0.11) {
+    const dir = new THREE.Vector3().subVectors(end, start);
+    const len = dir.length();
+    if (len < 0.05) return;
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this._unitCyl, mat);
+    mesh.position.copy(start).addScaledVector(dir, 0.5);
+    mesh.scale.set(radius, len, radius);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    this.scene.add(mesh);
+
+    this.items.push({ mesh, life, maxLife: life, type: 'fade' });
+  }
+
+  addShockwave(pos, colorInt, maxRadius = 8, life = 0.45) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this._unitRing, mat);
+    mesh.position.copy(pos);
+    mesh.position.y += 0.08;
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.scale.setScalar(0.5);
+    this.scene.add(mesh);
+
+    this.items.push({ mesh, life, maxLife: life, maxRadius, type: 'ring' });
+  }
+
+  addOrbitalBeam(pos, colorInt = 0x2eff9c) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 48, 24, 1, true), mat);
+    mesh.position.set(pos.x, pos.y + 24, pos.z);
+    this.scene.add(mesh);
+    this.items.push({ mesh, life: 0.95, maxLife: 0.95, type: 'beam' });
+
+    this.addShockwave(pos, colorInt, 13, 0.65);
+    this.addShockwave(pos, 0xffffff, 8, 0.42);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1, 0)), colorInt, 36, 15);
+  }
+
+  addHugeExplosion(pos, colorInt = 0xff6b1a) {
+    // Inner white-hot flash sphere
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const core = new THREE.Mesh(this._unitSphere, coreMat);
+    core.position.copy(pos);
+    core.scale.setScalar(0.8);
+    this.scene.add(core);
+    this.items.push({ mesh: core, life: 0.45, maxLife: 0.45, maxRadius: 5.5, type: 'fireball' });
+
+    // Outer fireball sphere
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: colorInt,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const outer = new THREE.Mesh(this._unitSphere, outerMat);
+    outer.position.copy(pos);
+    outer.scale.setScalar(1.1);
+    this.scene.add(outer);
+    this.items.push({ mesh: outer, life: 0.68, maxLife: 0.68, maxRadius: 9.2, type: 'fireball' });
+
+    // 3 layered shockwave rings
+    this.addShockwave(pos, 0xffffff, 10, 0.42);
+    this.addShockwave(pos, colorInt, 15, 0.65);
+    this.addShockwave(pos, 0xff2e55, 19, 0.82);
+
+    // Massive debris & spark burst
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xffaa22, 32, 18);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), colorInt, 24, 14);
+  }
+
+  addCryoDome(pos, radius = 6.5, duration = 7.0) {
+    const geo = new THREE.IcosahedronGeometry(radius, 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x2de2ff,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.items.push({ mesh, life: duration, maxLife: duration, type: 'dome' });
+    return mesh;
+  }
+
+  spawnBurst(pos, colorInt, count = 14, speed = 8) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorInt,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(this._unitBox, mat);
+      mesh.position.copy(pos);
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 2,
+        Math.random() * 1.4 + 0.2,
+        (Math.random() - 0.5) * 2
+      ).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8));
+      this.scene.add(mesh);
+      this.particles.push({ mesh, vel, life: 0.35 + Math.random() * 0.25, maxLife: 0.6 });
+    }
+  }
+
+  spawnFloatingDamage(worldPos, amount, isCrit, camera) {
+    if (!this.domLayer) return;
+    const p = worldPos.clone().project(camera);
+    if (p.z > 1) return;
+    const x = (p.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 18;
+    const y = (-p.y * 0.5 + 0.5) * window.innerHeight - 10;
+
+    const el = document.createElement('div');
+    el.className = isCrit ? 'dmg-num crit' : 'dmg-num';
+    el.textContent = isCrit ? `${Math.round(amount)}!` : `${Math.round(amount)}`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    this.domLayer.appendChild(el);
+    setTimeout(() => el.remove(), 750);
+  }
+
+  update(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.life -= dt;
+      if (it.life <= 0) {
+        this.scene.remove(it.mesh);
+        it.mesh.material.dispose();
+        this.items.splice(i, 1);
+        continue;
+      }
+      const t = 1 - it.life / it.maxLife;
+      if (it.type === 'fade') {
+        it.mesh.material.opacity = 1 - t;
+      } else if (it.type === 'ring') {
+        const s = 0.5 + it.maxRadius * t;
+        it.mesh.scale.setScalar(s);
+        it.mesh.material.opacity = (1 - t) * 0.9;
+      } else if (it.type === 'fireball') {
+        const s = 0.8 + it.maxRadius * Math.sin(t * Math.PI * 0.5);
+        it.mesh.scale.setScalar(s);
+        it.mesh.material.opacity = (1 - t) * 0.92;
+      } else if (it.type === 'beam') {
+        const s = 1 - t * 0.7;
+        it.mesh.scale.set(s, 1, s);
+        it.mesh.rotation.y += dt * 6;
+        it.mesh.material.opacity = 1 - t;
+      } else if (it.type === 'dome') {
+        it.mesh.rotation.y += dt * 0.45;
+        it.mesh.material.opacity = Math.min(0.45, it.life * 0.35);
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        p.mesh.material.dispose();
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vel.y -= 18 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += dt * 8;
+      p.mesh.rotation.y += dt * 8;
+      p.mesh.scale.setScalar(Math.max(0.05, p.life / p.maxLife));
+    }
+  }
+}
