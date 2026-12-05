@@ -90,6 +90,7 @@ class DaBaoGeGame {
     this.timeStopped = false;
     this.timeStopHostId = null;
     this.localFreezeTimer = 0;
+    this.matchActive = true;
 
     this.ws = null;
     this.myPid = null;
@@ -406,12 +407,9 @@ class DaBaoGeGame {
 
     $('btn-deploy').addEventListener('click', () => {
       if (this.playType === 'online') {
-        if (this.isHost) {
-          this._wsSend({ type: 'start_match', mode: this.modeId });
-          this.startMatch();
-        }
+        this.startMatch(false);
       } else {
-        this.startMatch();
+        this.startMatch(true);
       }
     });
 
@@ -423,7 +421,13 @@ class DaBaoGeGame {
       if (txt) this._wsSend({ type: 'announce', text: txt });
     });
     $('btn-endround').addEventListener('click', () => {
-      if (this.playType === 'online' && this.isHost) this._triggerOnlineMatchOver();
+      if (this.playType === 'online' && this.isHost) {
+        if (!this.matchActive) {
+          this._wsSend({ type: 'match_begin' });
+        } else {
+          this._triggerOnlineMatchOver();
+        }
+      }
     });
 
     $('wpill-1').addEventListener('click', () => this._switchSlot(1));
@@ -628,7 +632,7 @@ class DaBaoGeGame {
 
     if (ptype === 'online') {
       $('room-code-label').textContent = this.roomId;
-      $('btn-deploy-text').textContent = '开始联机对局 (房主)';
+      $('btn-deploy-text').textContent = '进入场地 (等待房主开局)';
       this._connectWS();
     } else {
       $('btn-deploy-text').textContent = '立即开战 (开始 1V1)';
@@ -666,8 +670,8 @@ class DaBaoGeGame {
         document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === this.modeId));
         this._updateModeUI();
         $('room-count').textContent = msg.players.length;
-        $('room-status-hint').textContent = this.isHost ? '你是房主，可随时开始、踢人、幽灵、时停或发通告！' : '等待房主开始对局...';
-        $('btn-deploy').disabled = !this.isHost;
+        $('room-status-hint').textContent = this.isHost ? '你是房主：可先进场地，点右上角「▶开局」正式计分！' : '选好角色后点下方即可进入场地热身，等房主开局！';
+        $('btn-deploy').disabled = false;
 
         const listEl = $('room-players');
         listEl.innerHTML = '';
@@ -685,7 +689,14 @@ class DaBaoGeGame {
         this._syncRemoteRoster(msg.players);
       } else if (msg.type === 'match_start') {
         this.modeId = msg.mode;
-        this.startMatch();
+        this.startMatch(true);
+      } else if (msg.type === 'match_begin') {
+        this.modeId = msg.mode;
+        if (this.state === 'playing' && this.player) {
+          this._beginOfficialRound();
+        } else {
+          this.startMatch(true);
+        }
       } else if (msg.type === 'time_stop') {
         this.timeStopped = !!msg.active;
         this.timeStopHostId = msg.hostId;
@@ -732,7 +743,7 @@ class DaBaoGeGame {
       } else if (msg.type === 'damage' && msg.target === this.myPid) {
         this._damagePlayer(msg.amount, msg.from);
       } else if (msg.type === 'kill') {
-        if (msg.killer === this.myPid && this.player) {
+        if (this.matchActive && msg.killer === this.myPid && this.player) {
           this.player.kills++;
           this.audio.playKill();
           this._announce('+1 击杀！', `当前击杀: ${this.player.kills} / 10`, '#2eff9c');
@@ -842,16 +853,39 @@ class DaBaoGeGame {
     this._announce(this.player.ghostMode ? '👻 幽灵模式已开启' : '幽灵模式已关闭', '飞行 · 无视伤害 · 穿墙', '#2de2ff');
   }
 
-  startMatch() {
+  _beginOfficialRound() {
+    const mode = GAME_MODES[this.modeId];
+    this.matchActive = true;
+    const p = this.player;
+    const spawnIdx = this.playType === 'online' && this.myPid ? (this.myPid - 1) % 4 : 0;
+    p.pos.copy(this.arena.spawnPoints[spawnIdx]);
+    p.hp = mode.maxHp;
+    p.ammo = p.magSize;
+    p.grenades = mode.startGrenades;
+    p.invulnTimer = 3.0;
+    p.kills = 0;
+    p.deaths = 0;
+    for (const rp of this.remotePlayers.values()) {
+      rp.kills = 0; rp.deaths = 0; rp.hp = mode.maxHp;
+    }
+    $('warmup-banner').classList.add('hidden');
+    $('btn-endround').textContent = '⏹ 结束';
+    $('btn-endround').classList.remove('start-ready');
+    this._announce('正式开局！', '开始计分 · 率先 10 杀获胜！', '#2eff9c');
+  }
+
+  startMatch(activeNow = true) {
     this.audio.ensure();
     if ($('chk-bgm').checked) this.audio.startBGM();
 
     this.state = 'playing';
+    this.matchActive = this.playType === 'ai' ? true : activeNow;
     this.timeStopped = false;
     this.localFreezeTimer = 0;
     this.isAiming = false;
     $('scope-overlay').classList.remove('active');
     $('timestop-banner').classList.add('hidden');
+    $('warmup-banner').classList.toggle('hidden', this.matchActive);
     this.lobbyStage.visible = false;
     $('lobby-ui').classList.add('hidden');
     $('gameover-modal').classList.add('hidden');
@@ -864,8 +898,10 @@ class DaBaoGeGame {
     $('btn-timestop').classList.toggle('hidden', !isOnlineHost);
     $('btn-announce').classList.toggle('hidden', !isOnlineHost);
     $('btn-endround').classList.toggle('hidden', !isOnlineHost);
+    $('btn-endround').textContent = this.matchActive ? '⏹ 结束' : '▶ 开局';
+    $('btn-endround').classList.toggle('start-ready', !this.matchActive);
     $('btn-ghost').classList.remove('active');
-    $('btn-timestop').textContent = '⏸ 时停';
+    $('btn-timestop').textContent = '⏸';
 
     this.effects.clear();
     for (const g of this.grenades) this.scene.remove(g.mesh);
@@ -1389,9 +1425,11 @@ class DaBaoGeGame {
     setTimeout(() => vig.classList.remove('active'), 180);
 
     if (p.hp <= 0) {
-      p.deaths++;
-      if (this.playType === 'online' && typeof attacker === 'number') {
-        this._wsSend({ type: 'kill', killer: attacker, victim: this.myPid });
+      if (this.matchActive) {
+        p.deaths++;
+        if (this.playType === 'online' && typeof attacker === 'number') {
+          this._wsSend({ type: 'kill', killer: attacker, victim: this.myPid });
+        }
       }
       if (this.playType === 'ai' && this.ai) {
         this.ai.kills++;

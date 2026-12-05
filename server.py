@@ -137,6 +137,8 @@ async def handle_ws(reader, writer, query_str):
                 await send_room_state(room_id)
             elif mtype == "start_match" and pid == room["host"]:
                 await broadcast_room(room_id, {"type": "match_start", "mode": room["mode"]})
+            elif mtype == "match_begin" and pid == room["host"]:
+                await broadcast_room(room_id, {"type": "match_begin", "mode": room["mode"]})
             elif mtype == "kick" and pid == room["host"]:
                 target_pid = msg.get("targetId")
                 if target_pid in room["clients"] and target_pid != pid:
