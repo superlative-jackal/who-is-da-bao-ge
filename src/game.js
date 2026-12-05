@@ -724,6 +724,7 @@ class DaBaoGeGame {
       jumpsLeft: 2,
       hp: mode.maxHp,
       maxHp: mode.maxHp,
+      regenDelay: 0,
       grenades: mode.startGrenades,
       slot: 1, // 1: Grenade, 2: Longsword (limited mode)
       throwCd: 0,
@@ -797,6 +798,7 @@ class DaBaoGeGame {
       group,
       hp: mode.maxHp,
       maxHp: mode.maxHp,
+      regenDelay: 0,
       kills: 0,
       deaths: 0,
       strafeDir: 1,
@@ -977,6 +979,7 @@ class DaBaoGeGame {
 
   _damageAI(dmg, hitPos) {
     if (!this.ai || this.ai.hp <= 0) return;
+    this.ai.regenDelay = 5.0;
     this.ai.hp = Math.max(0, this.ai.hp - dmg);
     this.audio.playHit(false);
     this._flashHitmarker();
@@ -1002,6 +1005,7 @@ class DaBaoGeGame {
   _damagePlayer(dmg, attacker) {
     const p = this.player;
     if (this.state !== 'playing') return;
+    p.regenDelay = 5.0;
     p.hp = Math.max(0, p.hp - dmg);
     const vig = $('damage-vignette');
     vig.classList.add('active');
@@ -1096,6 +1100,13 @@ class DaBaoGeGame {
     if (p.swordCd > 0) p.swordCd = Math.max(0, p.swordCd - dt);
     if (p.swordSwing > 0) p.swordSwing = Math.max(0, p.swordSwing - dt * 5.0);
 
+    // Slow HP regeneration after 5s without taking damage
+    if (p.regenDelay > 0) {
+      p.regenDelay -= dt;
+    } else if (p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.08 * dt);
+    }
+
     const moveDir = this._getMoveDir();
     let spd = p.hero.speed;
     if (p.slot === 2) spd *= 1.15;
@@ -1183,6 +1194,8 @@ class DaBaoGeGame {
   _updateAI(dt) {
     const ai = this.ai;
     if (!ai || ai.hp <= 0) return;
+    if (ai.regenDelay > 0) ai.regenDelay -= dt;
+    else if (ai.hp < ai.maxHp) ai.hp = Math.min(ai.maxHp, ai.hp + ai.maxHp * 0.08 * dt);
     const diff = DIFFICULTIES[this.difficulty];
     const dx = this.player.pos.x - ai.group.position.x;
     const dz = this.player.pos.z - ai.group.position.z;
