@@ -11,7 +11,7 @@ export const HEROES = [
     speed: 9.8,
     jumpForce: 10.5,
     dash: { name: '极寒短距滑步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
-    skill: { name: '局部时停', desc: '使身边 18 米内（约1/4房间）敌人时停 10 秒，自身可自由移动攻击（30秒冷却）。', cooldown: 30.0 },
+    skill: { name: '局部时停', desc: '使身边 18 米内（约1/4房间）敌人时停 3 秒，自身可自由移动攻击（30秒冷却）。', cooldown: 30.0 },
   },
   {
     id: 'bastion',
@@ -61,7 +61,7 @@ export const GAME_MODES = {
   limited: {
     id: 'limited',
     label: '有限手雷',
-    desc: '100 HP · 步枪(20发死/开镜6发) + 5颗手雷(可拾取) + 长剑(半管血)',
+    desc: '100 HP · 步枪(8发死/开镜5发) + 5颗手雷(可拾取) + 长剑(3刀死)',
     maxHp: 100,
     startGrenades: 5,
     maxGrenades: 8,
@@ -87,7 +87,7 @@ export const GAME_MODES = {
   sword_only: {
     id: 'sword_only',
     label: '纯击剑',
-    desc: '100 HP · 纯近战长剑对决（竖砍90°/横扫180° · 两刀淘汰）',
+    desc: '100 HP · 纯近战长剑对决（竖砍90°/横扫180° · 三刀淘汰）',
     maxHp: 100,
     startGrenades: 0,
     maxGrenades: 0,

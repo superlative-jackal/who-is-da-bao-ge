@@ -477,7 +477,7 @@ class DaBaoGeGame {
 
     document.addEventListener('mousemove', (e) => {
       if (this.state !== 'playing' || !this.isPointerLocked || !this.player || this._isPlayerFrozen()) return;
-      const sens = this.isAiming ? 0.0014 : 0.0028;
+      const sens = this.isAiming ? 0.0020 : 0.0028;
       this.player.yaw -= e.movementX * sens;
       this.player.pitch -= e.movementY * sens;
       this.player.pitch = Math.max(-1.42, Math.min(1.42, this.player.pitch));
@@ -588,7 +588,7 @@ class DaBaoGeGame {
         const dx = t.clientX - lastAim.x;
         const dy = t.clientY - lastAim.y;
         lastAim = { x: t.clientX, y: t.clientY };
-        const sens = this.isAiming ? 0.0045 : 0.0088;
+        const sens = this.isAiming ? 0.0068 : 0.0088;
         this.player.yaw -= dx * sens;
         this.player.pitch -= dy * (sens * 0.85);
         this.player.pitch = Math.max(-1.42, Math.min(1.42, this.player.pitch));
@@ -692,8 +692,8 @@ class DaBaoGeGame {
         if ($('btn-timestop')) $('btn-timestop').textContent = this.timeStopped ? '▶ 解停' : '⏸ 时停';
       } else if (msg.type === 'local_timestop') {
         if (this.player && this.player.pos.distanceTo(new THREE.Vector3(msg.x, msg.y, msg.z)) <= 18) {
-          this.localFreezeTimer = 10.0;
-          this._announce('局部时停！', '你被 FROST-01 冻结 10 秒！', '#2de2ff');
+          this.localFreezeTimer = 3.0;
+          this._announce('局部时停！', '你被 FROST-01 冻结 3 秒！', '#2de2ff');
         }
       } else if (msg.type === 'decoy_spawn') {
         const dGroup = this.heroModels[msg.hero]?.clone() || new THREE.Group();
@@ -1086,15 +1086,15 @@ class DaBaoGeGame {
     this.audio.playSkill('ult');
 
     if (id === 'frost') {
-      // 10s local time-stop within 18m (~1/4 dorm)
+      // 3s local time-stop within 18m (~1/4 dorm)
       this.effects.addShockwave(p.pos, 0x2de2ff, 18, 0.65);
       if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 18) {
-        this.ai.freezeTimer = 10.0;
+        this.ai.freezeTimer = 3.0;
       }
       if (this.playType === 'online') {
         this._wsSend({ type: 'local_timestop', x: p.pos.x, y: p.pos.y, z: p.pos.z });
       }
-      this._announce('局部时停！', '18米内敌人被冻结 10 秒！', '#2de2ff');
+      this._announce('局部时停！', '18米内敌人被冻结 3 秒！', '#2de2ff');
     } else if (id === 'bastion') {
       // 10s invisibility + fragile decoy
       p.invisTimer = 10.0;
@@ -1156,8 +1156,8 @@ class DaBaoGeGame {
     p.fireCd = 0.14 * dualMult;
     this.audio.playShot(p.hero.id, false);
 
-    // 6 shots kill when scoped, 20 shots kill normal!
-    const dmg = this.isAiming ? (mode.maxHp / 6) : (mode.maxHp / 20);
+    // 5 shots kill when scoped, 8 shots kill normal!
+    const dmg = this.isAiming ? (mode.maxHp / 5) : (mode.maxHp / 8);
     const muzzle = new THREE.Vector3(0.24, -0.15, -0.75).applyMatrix4(this.camera.matrixWorld);
 
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
@@ -1233,7 +1233,7 @@ class DaBaoGeGame {
 
     // Vertical: 90° front cone (dot >= 0.707); Horizontal: 180° front cone (dot >= 0)
     const minDot = isVertical ? 0.707 : 0.0;
-    const dmg = mode.maxHp * 0.5; // Half HP bar!
+    const dmg = Math.ceil(mode.maxHp / 3); // 3 hits kill!
     const range = 4.6;
 
     const canHitPos = (targetPos) => {
@@ -1290,7 +1290,7 @@ class DaBaoGeGame {
     g.add(body, ring);
     g.position.copy(pos);
     this.scene.add(g);
-    this.grenades.push({ mesh: g, vel, life: 1.25, owner, colorInt });
+    this.grenades.push({ mesh: g, vel, life: 0.72, bounces: 0, owner, colorInt });
   }
 
   _isBlockedByWall(fromPos, toPos) {
@@ -1658,7 +1658,7 @@ class DaBaoGeGame {
     if (ai.actionTimer <= 0) {
       ai.actionTimer = diff.fireInterval * (this.modeId === 'sword_only' ? 1.5 : 1.0);
       if (this.modeId === 'sword_only') {
-        if (dist < 4.5) this._damagePlayer(GAME_MODES.sword_only.maxHp * 0.5, 'ai');
+        if (dist < 4.5) this._damagePlayer(Math.ceil(GAME_MODES.sword_only.maxHp / 3), 'ai');
       } else if (Math.random() < 0.25 && dist < 28) {
         const start = ai.group.position.clone().add(new THREE.Vector3(0, 1.5, 0));
         const aim = targetPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * diff.aimJitter, 0.8, (Math.random() - 0.5) * diff.aimJitter));
@@ -1672,7 +1672,7 @@ class DaBaoGeGame {
         const end = targetPos.clone().add(new THREE.Vector3(0, 1.2, 0));
         this.effects.addTracer(origin, end, ai.hero.colorInt, 0.025, 0.08);
         if (Math.random() < hitChance) {
-          this._damagePlayer(GAME_MODES[this.modeId].maxHp / 20, 'ai');
+          this._damagePlayer(GAME_MODES[this.modeId].maxHp / 8, 'ai');
         }
       }
     }
@@ -1695,17 +1695,31 @@ class DaBaoGeGame {
 
         if (pos.y < r) {
           pos.y = r;
-          g.vel.y = Math.abs(g.vel.y) > 1.2 ? -g.vel.y * restitution : 0;
+          if (Math.abs(g.vel.y) > 1.2 && g.bounces < 2) {
+            g.vel.y = -g.vel.y * restitution;
+            g.bounces++;
+          } else {
+            g.vel.y = 0;
+            if (g.bounces >= 2) { g.vel.x = 0; g.vel.z = 0; }
+          }
           const drag = Math.exp(-5.2 * sdt);
           g.vel.x *= drag;
           g.vel.z *= drag;
           if (Math.hypot(g.vel.x, g.vel.z) < 0.35) { g.vel.x = 0; g.vel.z = 0; }
         }
 
-        if (pos.x > 33 - r) { pos.x = 33 - r; g.vel.x = -Math.abs(g.vel.x) * restitution; }
-        if (pos.x < -33 + r) { pos.x = -33 + r; g.vel.x = Math.abs(g.vel.x) * restitution; }
-        if (pos.z > 28 - r) { pos.z = 28 - r; g.vel.z = -Math.abs(g.vel.z) * restitution; }
-        if (pos.z < -28 + r) { pos.z = -28 + r; g.vel.z = Math.abs(g.vel.z) * restitution; }
+        const bounceWall = (axis, sign) => {
+          if (g.bounces < 2) {
+            g.vel[axis] = sign * Math.abs(g.vel[axis]) * restitution;
+            g.bounces++;
+          } else {
+            g.vel.set(0, 0, 0);
+          }
+        };
+        if (pos.x > 33 - r) { pos.x = 33 - r; bounceWall('x', -1); }
+        if (pos.x < -33 + r) { pos.x = -33 + r; bounceWall('x', 1); }
+        if (pos.z > 28 - r) { pos.z = 28 - r; bounceWall('z', -1); }
+        if (pos.z < -28 + r) { pos.z = -28 + r; bounceWall('z', 1); }
 
         for (const box of this.arena.colliders) {
           if (
@@ -1720,18 +1734,24 @@ class DaBaoGeGame {
 
             if (minPen === oy1) {
               pos.y = box.max.y + r;
-              g.vel.y = Math.abs(g.vel.y) > 1.0 ? Math.abs(g.vel.y) * restitution : 0;
+              if (Math.abs(g.vel.y) > 1.0 && g.bounces < 2) {
+                g.vel.y = Math.abs(g.vel.y) * restitution;
+                g.bounces++;
+              } else {
+                g.vel.y = 0;
+                if (g.bounces >= 2) { g.vel.x = 0; g.vel.z = 0; }
+              }
               g.vel.x *= 0.88; g.vel.z *= 0.88;
             } else if (minPen === oy2) {
-              pos.y = box.min.y - r; g.vel.y = -Math.abs(g.vel.y) * restitution;
+              pos.y = box.min.y - r; bounceWall('y', -1);
             } else if (minPen === ox1) {
-              pos.x = box.max.x + r; g.vel.x = Math.abs(g.vel.x) * restitution;
+              pos.x = box.max.x + r; bounceWall('x', 1);
             } else if (minPen === ox2) {
-              pos.x = box.min.x - r; g.vel.x = -Math.abs(g.vel.x) * restitution;
+              pos.x = box.min.x - r; bounceWall('x', -1);
             } else if (minPen === oz1) {
-              pos.z = box.max.z + r; g.vel.z = Math.abs(g.vel.z) * restitution;
+              pos.z = box.max.z + r; bounceWall('z', 1);
             } else {
-              pos.z = box.min.z - r; g.vel.z = -Math.abs(g.vel.z) * restitution;
+              pos.z = box.min.z - r; bounceWall('z', -1);
             }
           }
         }
@@ -1747,7 +1767,8 @@ class DaBaoGeGame {
   _collidesAt(x, y, z) {
     const r = 0.45;
     for (const box of this.arena.colliders) {
-      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && y + 1.7 > box.min.y + 0.1 && y + 0.35 < box.max.y) {
+      // Allow auto step-up onto stairs/steps up to 0.65m high!
+      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && y + 1.7 > box.min.y + 0.1 && y + 0.65 < box.max.y) {
         return true;
       }
     }
