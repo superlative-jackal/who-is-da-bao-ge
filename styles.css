@@ -298,3 +298,46 @@ html, body {
 .rank-row.top1 { border: 1px solid #ffd447; background: rgba(255,212,71,0.12); }
 .rank-left { display: flex; align-items: center; gap: 8px; font-weight: 800; }
 .rank-left img { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; object-position: top; }
+
+/* ==================== ULTRA-CLEAN MOBILE LANDSCAPE HUD ==================== */
+@media (max-height: 540px), (pointer: coarse) {
+  .hud-top { top: 4px; left: 6px; right: 6px; align-items: center; }
+  .hud-match-card { padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+  #scoreboard-bar { flex-wrap: nowrap; gap: 4px; overflow: hidden; }
+  .sb-chip { padding: 2px 6px; font-size: 10px; }
+  .sb-chip img { width: 18px; height: 18px; }
+  .sb-chip .sb-hp { width: 38px; height: 4px; }
+  .score-pill { padding: 3px 7px; gap: 6px; font-size: 11px; }
+  .score-pill strong { font-size: 12px; }
+  .radar-wrap { display: none; }
+
+  .hud-bottom {
+    bottom: 6px; left: 8px; right: auto;
+    flex-direction: row; align-items: flex-end; gap: 6px;
+  }
+  .hud-hero-panel { padding: 4px 7px; gap: 6px; }
+  .hud-hero-panel img { width: 28px; height: 32px; }
+  .bar-wrap { width: 92px; height: 13px; }
+  .bar-wrap span { font-size: 9px; line-height: 13px; }
+  .hud-ammo-panel { padding: 4px 8px; text-align: left; }
+  .ammo-count { font-size: 18px; line-height: 1.1; }
+  #hud-ctrl-hint { display: none; }
+
+  #joy-zone { left: 10px; bottom: 58px; width: 116px; height: 116px; }
+  #joy-base { width: 104px; height: 104px; }
+  #joy-knob { width: 42px; height: 42px; left: 31px; top: 31px; }
+
+  .touch-btns {
+    right: 10px; bottom: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px;
+    align-items: center;
+    justify-items: center;
+  }
+  .t-btn.aim { width: 46px; height: 46px; font-size: 11px; }
+  .t-btn.swap { width: 46px; height: 46px; font-size: 11px; }
+  .t-btn.jump { width: 50px; height: 50px; font-size: 12px; }
+  .t-btn.dash { width: 54px; height: 54px; font-size: 12px; }
+  .t-btn.throw { width: 70px; height: 70px; font-size: 14px; }
+}

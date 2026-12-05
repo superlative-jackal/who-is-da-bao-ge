@@ -308,6 +308,8 @@ class DaBaoGeGame {
     });
 
     $('btn-timestop').addEventListener('click', () => this._toggleTimeStop());
+    $('wpill-1').addEventListener('click', () => this._switchSlot(1));
+    $('wpill-2').addEventListener('click', () => this._switchSlot(2));
 
     $('btn-hud-menu').addEventListener('click', () => {
       if (document.pointerLockElement) document.exitPointerLock();
@@ -1213,75 +1215,75 @@ class DaBaoGeGame {
   }
 
   _updateGrenades(dt) {
-    const r = 0.22;
-    const restitution = 0.46;
+    const r = 0.24;
+    const restitution = 0.45;
+    const steps = 4;
+    const sdt = dt / steps;
 
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
       g.life -= dt;
-      g.vel.y -= 22 * dt;
-
       const pos = g.mesh.position;
-      pos.addScaledVector(g.vel, dt);
 
-      // Floor collision & rolling friction decay
-      if (pos.y < r) {
-        pos.y = r;
-        if (Math.abs(g.vel.y) > 1.2) {
-          g.vel.y = -g.vel.y * restitution;
-        } else {
-          g.vel.y = 0;
+      for (let st = 0; st < steps; st++) {
+        g.vel.y -= 22 * sdt;
+        pos.addScaledVector(g.vel, sdt);
+
+        // Floor collision & rolling friction decay
+        if (pos.y < r) {
+          pos.y = r;
+          g.vel.y = Math.abs(g.vel.y) > 1.2 ? -g.vel.y * restitution : 0;
+          const drag = Math.exp(-5.2 * sdt);
+          g.vel.x *= drag;
+          g.vel.z *= drag;
+          if (Math.hypot(g.vel.x, g.vel.z) < 0.35) {
+            g.vel.x = 0;
+            g.vel.z = 0;
+          }
         }
-        const drag = Math.exp(-4.8 * dt);
-        g.vel.x *= drag;
-        g.vel.z *= drag;
-        if (Math.hypot(g.vel.x, g.vel.z) < 0.35) {
-          g.vel.x = 0;
-          g.vel.z = 0;
-        }
-      }
 
-      // Arena perimeter walls
-      if (pos.x > 33 - r) { pos.x = 33 - r; g.vel.x = -Math.abs(g.vel.x) * restitution; }
-      if (pos.x < -33 + r) { pos.x = -33 + r; g.vel.x = Math.abs(g.vel.x) * restitution; }
-      if (pos.z > 28 - r) { pos.z = 28 - r; g.vel.z = -Math.abs(g.vel.z) * restitution; }
-      if (pos.z < -28 + r) { pos.z = -28 + r; g.vel.z = Math.abs(g.vel.z) * restitution; }
+        // Arena perimeter walls
+        if (pos.x > 33 - r) { pos.x = 33 - r; g.vel.x = -Math.abs(g.vel.x) * restitution; }
+        if (pos.x < -33 + r) { pos.x = -33 + r; g.vel.x = Math.abs(g.vel.x) * restitution; }
+        if (pos.z > 28 - r) { pos.z = 28 - r; g.vel.z = -Math.abs(g.vel.z) * restitution; }
+        if (pos.z < -28 + r) { pos.z = -28 + r; g.vel.z = Math.abs(g.vel.z) * restitution; }
 
-      // Solid dorm furniture/bunks/table AABB collision
-      for (const box of this.arena.colliders) {
-        if (
-          pos.x + r > box.min.x && pos.x - r < box.max.x &&
-          pos.y + r > box.min.y && pos.y - r < box.max.y &&
-          pos.z + r > box.min.z && pos.z - r < box.max.z
-        ) {
-          const ox1 = (box.max.x + r) - pos.x;
-          const ox2 = pos.x - (box.min.x - r);
-          const oy1 = (box.max.y + r) - pos.y;
-          const oy2 = pos.y - (box.min.y - r);
-          const oz1 = (box.max.z + r) - pos.z;
-          const oz2 = pos.z - (box.min.z - r);
-          const minPen = Math.min(ox1, ox2, oy1, oy2, oz1, oz2);
+        // Solid dorm furniture/bunks/table/stools AABB collision
+        for (const box of this.arena.colliders) {
+          if (
+            pos.x + r > box.min.x && pos.x - r < box.max.x &&
+            pos.y + r > box.min.y && pos.y - r < box.max.y &&
+            pos.z + r > box.min.z && pos.z - r < box.max.z
+          ) {
+            const ox1 = (box.max.x + r) - pos.x;
+            const ox2 = pos.x - (box.min.x - r);
+            const oy1 = (box.max.y + r) - pos.y;
+            const oy2 = pos.y - (box.min.y - r);
+            const oz1 = (box.max.z + r) - pos.z;
+            const oz2 = pos.z - (box.min.z - r);
+            const minPen = Math.min(ox1, ox2, oy1, oy2, oz1, oz2);
 
-          if (minPen === oy1) {
-            pos.y = box.max.y + r;
-            g.vel.y = Math.abs(g.vel.y) > 1.0 ? Math.abs(g.vel.y) * restitution : 0;
-            g.vel.x *= 0.85;
-            g.vel.z *= 0.85;
-          } else if (minPen === oy2) {
-            pos.y = box.min.y - r;
-            g.vel.y = -Math.abs(g.vel.y) * restitution;
-          } else if (minPen === ox1) {
-            pos.x = box.max.x + r;
-            g.vel.x = Math.abs(g.vel.x) * restitution;
-          } else if (minPen === ox2) {
-            pos.x = box.min.x - r;
-            g.vel.x = -Math.abs(g.vel.x) * restitution;
-          } else if (minPen === oz1) {
-            pos.z = box.max.z + r;
-            g.vel.z = Math.abs(g.vel.z) * restitution;
-          } else {
-            pos.z = box.min.z - r;
-            g.vel.z = -Math.abs(g.vel.z) * restitution;
+            if (minPen === oy1) {
+              pos.y = box.max.y + r;
+              g.vel.y = Math.abs(g.vel.y) > 1.0 ? Math.abs(g.vel.y) * restitution : 0;
+              g.vel.x *= 0.88;
+              g.vel.z *= 0.88;
+            } else if (minPen === oy2) {
+              pos.y = box.min.y - r;
+              g.vel.y = -Math.abs(g.vel.y) * restitution;
+            } else if (minPen === ox1) {
+              pos.x = box.max.x + r;
+              g.vel.x = Math.abs(g.vel.x) * restitution;
+            } else if (minPen === ox2) {
+              pos.x = box.min.x - r;
+              g.vel.x = -Math.abs(g.vel.x) * restitution;
+            } else if (minPen === oz1) {
+              pos.z = box.max.z + r;
+              g.vel.z = Math.abs(g.vel.z) * restitution;
+            } else {
+              pos.z = box.min.z - r;
+              g.vel.z = -Math.abs(g.vel.z) * restitution;
+            }
           }
         }
       }
