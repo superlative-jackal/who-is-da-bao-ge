@@ -129,12 +129,13 @@ export class GiantDormArena {
     // - Open wall-side gap for shooting down from top bunk
     // - Half-hollow railings on upper bunk
     const bedSpots = [
-      { x: -21.5, z: -17, side: 1 },
-      { x: -21.5, z: 14, side: 1 },
-      { x: 21.5, z: -17, side: -1 },
-      { x: 21.5, z: 14, side: -1 },
+      { x: -21.5, z: -17, side: 1, label: '西北床' },
+      { x: -21.5, z: 14, side: 1, label: '西南床' },
+      { x: 21.5, z: -17, side: -1, label: '东北床' },
+      { x: 21.5, z: 14, side: -1, label: '东南床' },
     ];
     this.bedSpots = bedSpots;
+    this.sniperCycleTimer = 30.0;
     for (const b of bedSpots) {
       // Desk Surface (y = 4.2m, top = 4.475m), supported by 4 slim corner legs (open underneath & wall-side!)
       this._addBox(11.5, 0.55, 13, b.x, 4.2, b.z, woodMat);
@@ -190,8 +191,9 @@ export class GiantDormArena {
       const sMesh = this._buildCamoSniperMesh();
       sMesh.position.copy(sPos);
       this.group.add(sMesh);
-      this.snipers.push({ mesh: sMesh, pos: sPos, active: true, respawnTimer: 0 });
+      this.snipers.push({ mesh: sMesh, pos: sPos, active: false, respawnTimer: 0, label: b.label });
     }
+    this.refreshSnipers();
 
     // Giant Central Dorm Table + 4 Stools
     this._addBox(11, 0.7, 7, 0, 4.0, 0, woodMat);
@@ -276,14 +278,36 @@ export class GiantDormArena {
     for (const pk of this.pickups) pk.mesh.visible = visible && pk.active;
   }
 
+  refreshSnipers() {
+    this.sniperCycleTimer = 30.0;
+    for (const sn of this.snipers) {
+      sn.active = false;
+      sn.mesh.visible = false;
+    }
+    const indices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    const count = Math.random() < 0.5 ? 1 : 2;
+    const labels = [];
+    for (let i = 0; i < count; i++) {
+      const sn = this.snipers[indices[i]];
+      if (sn) {
+        sn.active = true;
+        sn.mesh.visible = true;
+        labels.push(sn.label);
+      }
+    }
+    return labels;
+  }
+
   update(dt, time, pickupsEnabled) {
     if (this.fanGroup) this.fanGroup.rotation.y += dt * 2.2;
 
+    let sniperRefreshed = null;
+    this.sniperCycleTimer -= dt;
+    if (this.sniperCycleTimer <= 0) {
+      sniperRefreshed = this.refreshSnipers();
+    }
     for (const sn of this.snipers) {
-      if (!sn.active) {
-        sn.respawnTimer -= dt;
-        if (sn.respawnTimer <= 0) { sn.active = true; sn.mesh.visible = true; }
-      } else {
+      if (sn.active) {
         sn.mesh.rotation.y += dt * 1.4;
         sn.mesh.position.y = sn.pos.y + Math.sin(time * 2.8 + sn.pos.x) * 0.14;
       }
@@ -315,5 +339,6 @@ export class GiantDormArena {
         pk.mesh.position.y = pk.pos.y + Math.sin(time * 3 + pk.pos.x) * 0.16;
       }
     }
+    return sniperRefreshed;
   }
 }

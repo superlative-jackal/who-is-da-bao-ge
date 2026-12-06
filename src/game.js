@@ -1208,10 +1208,12 @@ class DaBaoGeGame {
           rp.group.rotation.y = (msg.bodyYaw ?? msg.yaw) + Math.PI;
           const wasDead = !!rp.dead;
           rp.dead = !!msg.dead;
+          rp.isProne = !!msg.prone;
           if (rp.dead && !wasDead) {
             this._spawnDeathBurst(rp.group.position, this.format === 'team' ? (rp.team === 'blue' ? 0x2de2ff : 0xff2e88) : rp.hero.colorInt);
           }
-          rp.group.rotation.x = msg.prone && !rp.dead ? -1.35 : 0;
+          rp.group.rotation.x = rp.isProne && !rp.dead ? -1.35 : 0;
+          rp.group.scale.setScalar(rp.isProne && !rp.dead ? 0.72 : 1.0);
           rp.group.visible = !msg.invis && !rp.dead;
           const sb = rp.group.getObjectByName('ShieldBubble');
           if (sb) sb.visible = !!msg.shielded;
@@ -1470,7 +1472,8 @@ class DaBaoGeGame {
     $('reload-ring').classList.add('hidden');
     $('wpill-4').classList.add('hidden');
     this._switchSlot(1);
-    for (const sn of this.arena.snipers) { sn.active = true; sn.respawnTimer = 0; sn.mesh.visible = true; }
+    for (const sn of this.arena.snipers) { sn.active = false; sn.mesh.visible = false; }
+    this.arena.refreshSnipers();
     for (const rp of this.remotePlayers.values()) { rp.kills = 0; rp.deaths = 0; rp.hp = mode.maxHp; }
   }
 
@@ -1622,7 +1625,8 @@ class DaBaoGeGame {
       dashDir: new THREE.Vector3(),
       skillCd: 0,
       flyCd: 0,
-      flyTimer: 0,
+      flyEnergy: 5.0,
+      isFlying: false,
       kills: 0,
       deaths: 0,
       tpsModel,
@@ -1707,11 +1711,11 @@ class DaBaoGeGame {
         sn.mesh.visible = false;
         sn.respawnTimer = 25.0;
         p.hasSniper = true;
-        p.sniperAmmo = 10;
+        p.sniperAmmo = 8;
         $('wpill-4').classList.remove('hidden');
         this._switchSlot(4);
         this.audio.playSkill('normal');
-        this._announce('🎯 获得迷彩绿狙击枪！', '10 发弹药 · 2 枪致命！', '#4dff6a');
+        this._announce('🎯 获得迷彩绿狙击枪！', '8 发弹药 · 2 枪致命！', '#4dff6a');
         return true;
       }
     }
@@ -1807,6 +1811,12 @@ class DaBaoGeGame {
     const p = this.player;
     if (!p) return;
     if (p.ghostMode) { p.vel.y = 10; return; }
+    if (p.isFlying) {
+      // Pressing Space during flight interrupts flight and drops immediately (can take off again with B!)
+      p.isFlying = false;
+      p.vel.y = Math.min(0, p.vel.y);
+      return;
+    }
     if (p.jumpsLeft > 0) {
       p.vel.y = p.hero.jumpForce;
       p.onGround = false;
@@ -1855,11 +1865,10 @@ class DaBaoGeGame {
 
   _tryFly() {
     const p = this.player;
-    if (!p || p.flyCd > 0 || p.flyTimer > 0) return;
-    p.flyCd = 20.0;
-    p.flyTimer = 10.0;
+    if (!p || p.flyCd > 0 || p.isFlying || p.flyEnergy <= 0) return;
+    p.isFlying = true;
     this.audio.playSkill('normal');
-    this._announce('🪽 飞行启动！', '10 秒短暂飞行（Space/B上升 · N下落）', '#2de2ff');
+    this._announce('🪽 飞行启动！', `剩余 ${p.flyEnergy.toFixed(1)}s（B上升 · N下落 · Space中断）`, '#2de2ff');
   }
 
   _tryHeroSkill() {
@@ -2291,11 +2300,22 @@ class DaBaoGeGame {
     if (winner?.id === 'me' || winner?.name === this.playerName) {
       p.pos.copy(topPos);
       p.tpsModel.position.copy(topPos);
+      p.tpsModel.rotation.set(0, Math.PI, 0); // Back facing portrait (+Z), front facing camera!
       if (goldAura) goldAura.visible = true;
     } else if (this.ai && winner?.id === 'ai') {
       this.ai.group.position.copy(topPos);
+      this.ai.group.rotation.set(0, Math.PI, 0);
       const ga = this.ai.group.getObjectByName('GoldAura');
       if (ga) ga.visible = true;
+    } else {
+      for (const rp of this.remotePlayers.values()) {
+        if (rp.name === winner?.name || rp.id === winner?.id) {
+          rp.group.position.copy(topPos);
+          rp.group.rotation.set(0, Math.PI, 0);
+          const ga = rp.group.getObjectByName('GoldAura');
+          if (ga) ga.visible = true;
+        }
+      }
     }
 
     // Launch 3 waves of 100 radial grenades from #1's spherical center!
@@ -2415,9 +2435,18 @@ class DaBaoGeGame {
 
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
-    if (p.flyCd > 0) p.flyCd = Math.max(0, p.flyCd - dt);
-    if (p.flyTimer > 0) p.flyTimer = Math.max(0, p.flyTimer - dt);
-    if ($('tbtn-descend')) $('tbtn-descend').classList.toggle('hidden', !(p.ghostMode || p.flyTimer > 0));
+    if (p.flyCd > 0) {
+      p.flyCd = Math.max(0, p.flyCd - dt);
+      if (p.flyCd === 0) p.flyEnergy = 5.0;
+    }
+    if (p.isFlying) {
+      p.flyEnergy = Math.max(0, p.flyEnergy - dt);
+      if (p.flyEnergy <= 0) {
+        p.isFlying = false;
+        p.flyCd = 20.0;
+      }
+    }
+    if ($('tbtn-descend')) $('tbtn-descend').classList.toggle('hidden', !(p.ghostMode || p.isFlying));
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.throwCd > 0) p.throwCd = Math.max(0, p.throwCd - dt);
     if (p.swordCd > 0) p.swordCd = Math.max(0, p.swordCd - dt);
@@ -2499,16 +2528,16 @@ class DaBaoGeGame {
       p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
       p.pos.addScaledVector(p.vel, dt);
       p.pos.y = Math.max(0.2, Math.min(20, p.pos.y));
-    } else if (p.flyTimer > 0) {
-      // 10s Flight skill (Space / B up, N down)
+    } else if (p.isFlying) {
+      // 5s Flight skill (B up, N down; Space interrupts)
       let vy = 0;
-      if (this.keys['Space'] || this.keys['KeyB']) vy += 9.5;
+      if (this.keys['KeyB']) vy += 9.5;
       if (this.keys['KeyN']) vy -= 9.5;
       p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
       const nx = p.pos.x + p.vel.x * dt;
-      if (!this._collidesAt(nx, p.pos.y, p.pos.z)) p.pos.x = nx; else p.vel.x = 0;
+      if (!this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne)) p.pos.x = nx; else p.vel.x = 0;
       const nz = p.pos.z + p.vel.z * dt;
-      if (!this._collidesAt(p.pos.x, p.pos.y, nz)) p.pos.z = nz; else p.vel.z = 0;
+      if (!this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne)) p.pos.z = nz; else p.vel.z = 0;
       const ny = p.pos.y + p.vel.y * dt;
       const fy = this._getFloorHeightAt(p.pos.x, ny, p.pos.z);
       p.pos.y = Math.max(fy, Math.min(19.5, ny));
@@ -2519,9 +2548,13 @@ class DaBaoGeGame {
     } else {
       p.vel.y -= 24.5 * dt;
       const nx = p.pos.x + p.vel.x * dt;
-      if (!this._collidesAt(nx, p.pos.y, p.pos.z)) p.pos.x = nx; else p.vel.x = 0;
+      const canStepX = !this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne) &&
+        !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(nx, p.pos.y, p.pos.z) < p.pos.y - 0.3);
+      if (canStepX) p.pos.x = nx; else p.vel.x = 0;
       const nz = p.pos.z + p.vel.z * dt;
-      if (!this._collidesAt(p.pos.x, p.pos.y, nz)) p.pos.z = nz; else p.vel.z = 0;
+      const canStepZ = !this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne) &&
+        !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(p.pos.x, p.pos.y, nz) < p.pos.y - 0.3);
+      if (canStepZ) p.pos.z = nz; else p.vel.z = 0;
 
       const prevY = p.pos.y;
       let nextY = prevY + p.vel.y * dt;
@@ -2623,6 +2656,7 @@ class DaBaoGeGame {
       p.tpsModel.position.copy(p.pos);
       p.tpsModel.rotation.y = p.bodyYaw + Math.PI;
       p.tpsModel.rotation.x = p.isProne ? -1.35 : 0;
+      p.tpsModel.scale.setScalar(p.isProne ? 0.72 : 1.0);
       const sb = p.tpsModel.getObjectByName('ShieldBubble');
       if (sb) sb.visible = p.invulnTimer > 0 || p.shieldTimer > 0;
       const ha = p.tpsModel.getObjectByName('HealAura');
@@ -2791,11 +2825,12 @@ class DaBaoGeGame {
     }
   }
 
-  _collidesAt(x, y, z) {
-    const r = 0.45;
+  _collidesAt(x, y, z, isProne = false) {
+    const r = isProne ? 0.30 : 0.45;
+    const h = isProne ? 0.72 : 1.7;
     for (const box of this.arena.colliders) {
       // Allow auto step-up onto stairs/steps up to 0.65m high!
-      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && y + 1.7 > box.min.y + 0.1 && y + 0.65 < box.max.y) {
+      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && y + h > box.min.y + 0.1 && y + 0.65 < box.max.y) {
         return true;
       }
     }
@@ -2839,7 +2874,7 @@ class DaBaoGeGame {
 
     if ($('tbtn-dash-cd')) $('tbtn-dash-cd').textContent = p.dashCd > 0 ? `${Math.ceil(p.dashCd)}s` : '';
     if ($('tbtn-skill-cd')) $('tbtn-skill-cd').textContent = p.skillCd > 0 ? `${Math.ceil(p.skillCd)}s` : '';
-    if ($('tbtn-fly-cd')) $('tbtn-fly-cd').textContent = p.flyTimer > 0 ? `${p.flyTimer.toFixed(1)}s` : p.flyCd > 0 ? `${Math.ceil(p.flyCd)}s` : '';
+    if ($('tbtn-fly-cd')) $('tbtn-fly-cd').textContent = p.isFlying ? `${p.flyEnergy.toFixed(1)}s` : p.flyCd > 0 ? `${Math.ceil(p.flyCd)}s` : '';
 
     if (!this.touchEnabled && $('pc-skill-panel')) {
       const updSk = (boxId, valId, cd, activeTime = 0) => {
@@ -2859,7 +2894,7 @@ class DaBaoGeGame {
       const activeHeroTime = Math.max(p.frostSkillTimer, p.invisTimer, p.shieldTimer);
       updSk('pc-sk-dash', 'pc-cd-dash', p.dashCd);
       updSk('pc-sk-hero', 'pc-cd-hero', p.skillCd, activeHeroTime);
-      updSk('pc-sk-fly', 'pc-cd-fly', p.flyCd, p.flyTimer);
+      updSk('pc-sk-fly', 'pc-cd-fly', p.flyCd, p.isFlying ? p.flyEnergy : 0);
     }
 
     // Skill / Controlled Countdown in Top-Right
@@ -3271,7 +3306,14 @@ class DaBaoGeGame {
     }
 
     if (!this.timeStopped) {
-      this.arena.update(dt, this.elapsed, !GAME_MODES[this.modeId].infinite && !GAME_MODES[this.modeId].swordOnly);
+      const refreshedBeds = this.arena.update(dt, this.elapsed, !GAME_MODES[this.modeId].infinite && !GAME_MODES[this.modeId].swordOnly);
+      if (refreshedBeds && this.state === 'playing') {
+        const txt = `🎯 迷彩狙击枪已刷新在【${refreshedBeds.join(' / ')}】，快去争夺！（8发）`;
+        this._announce('🎯 狙击枪刷新！', `位置：${refreshedBeds.join(' / ')} · 8发弹药`, '#4dff6a');
+        if (this.playType === 'online' && this.isHost) {
+          this._wsSend({ type: 'announce', text: txt });
+        }
+      }
       this.effects.update(dt);
     }
 
@@ -3302,7 +3344,10 @@ class DaBaoGeGame {
         p.respawnTimer -= dt;
         if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
         if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
-        if (p.flyCd > 0) p.flyCd = Math.max(0, p.flyCd - dt);
+        if (p.flyCd > 0) {
+          p.flyCd = Math.max(0, p.flyCd - dt);
+          if (p.flyCd === 0) p.flyEnergy = 5.0;
+        }
         p.tpsModel.visible = false;
         const killerObj = p.killerId === 'ai' ? this.ai?.group : this.remotePlayers.get(p.killerId)?.group;
         if (killerObj) this._updateSpectatorCamera(killerObj.position, dt);
@@ -3321,7 +3366,7 @@ class DaBaoGeGame {
           const mode = GAME_MODES[this.modeId];
           p.hp = mode.maxHp; p.ammo = p.magSize; p.grenades = mode.startGrenades;
           p.invulnTimer = 3.0; p.isProne = false;
-          p.invisTimer = 0; p.dualTimer = 0; p.shieldTimer = 0; p.frostSkillTimer = 0; p.flyTimer = 0; p.dashTimer = 0; p.healGlowTimer = 0;
+          p.invisTimer = 0; p.dualTimer = 0; p.shieldTimer = 0; p.frostSkillTimer = 0; p.isFlying = false; p.flyEnergy = p.flyCd > 0 ? 0 : 5.0; p.dashTimer = 0; p.healGlowTimer = 0;
           if ($('heal-vignette')) $('heal-vignette').classList.remove('active');
           p.reloading = false; p.reloadTimer = 0; p.fireCd = 0;
           $('reload-ring').classList.add('hidden');
