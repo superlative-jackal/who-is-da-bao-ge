@@ -78,6 +78,7 @@ class DaBaoGeGame {
     this.isAiming = false;
     this.touchEnabled = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.joyVec = { x: 0, y: 0 };
+    this.keybinds = this._loadKeybinds();
 
     this.player = null;
     this.ai = null;
@@ -109,12 +110,21 @@ class DaBaoGeGame {
     this._initUI();
     this._initTouchControls();
     this._initLayoutEditor();
+    this._initKeybindEditor();
     this._selectHero(0);
     this._updateModeUI();
     this._loop();
+  }
 
-    if (new URLSearchParams(location.search).get('room')) {
-      this._setPlayType('online');
+  _loadKeybinds() {
+    const def = {
+      forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD',
+      jump: 'Space', dash: 'KeyE', skill: 'KeyR', swap: 'KeyQ', reload: 'KeyF',
+    };
+    try {
+      return { ...def, ...JSON.parse(localStorage.getItem('dabao_pc_keys') || '{}') };
+    } catch (_) {
+      return def;
     }
   }
 
@@ -323,20 +333,35 @@ class DaBaoGeGame {
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x0d1018, roughness: 0.45 });
     const neonMat = new THREE.MeshBasicMaterial({ color: hero.colorInt });
 
-    // Solid 3D Core Body & Head so characters are never hollow from side views!
+    // Solid 3D Core Body & Head positioned BEHIND the front photo surface (z=-0.14) so face is never blocked!
     const coreTorso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.24, 0.86, 14),
+      new THREE.CylinderGeometry(0.22, 0.20, 0.84, 14),
       new THREE.MeshStandardMaterial({ color: 0x1e2436, roughness: 0.6 })
     );
-    coreTorso.position.set(0, 1.12, -0.02);
+    coreTorso.position.set(0, 1.12, -0.14);
     group.add(coreTorso);
 
     const coreHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.20, 14, 12),
+      new THREE.SphereGeometry(0.16, 14, 12),
       new THREE.MeshStandardMaterial({ color: 0x262c3e, roughness: 0.6 })
     );
-    coreHead.position.set(0, 1.66, -0.02);
+    coreHead.position.set(0, 1.66, -0.12);
     group.add(coreHead);
+
+    // 3rd-person Held Weapon (visible to all other players!)
+    const hand = new THREE.Group();
+    hand.name = 'HandWeapon';
+    hand.position.set(0.36, 1.10, 0.28);
+
+    const hg = this._buildGunViewmodel(hero.colorInt, 1);
+    hg.name = 'HandGun'; hg.position.set(0, 0, 0); hg.scale.setScalar(1.3);
+    const hn = this._buildGrenadeViewmodel(hero.colorInt);
+    hn.name = 'HandNade'; hn.position.set(0, 0, 0); hn.scale.setScalar(1.6); hn.visible = false;
+    const hs = this._buildSwordViewmodel(hero.colorInt, 1);
+    hs.name = 'HandSword'; hs.position.set(0, 0, 0); hs.rotation.set(0.35, 0, 0); hs.scale.setScalar(1.25); hs.visible = false;
+
+    hand.add(hg, hn, hs);
+    group.add(hand);
 
     for (const side of [-1, 1]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.72, 12), pantsMat);
@@ -435,14 +460,35 @@ class DaBaoGeGame {
 
     $('ai-hero-select').addEventListener('change', (e) => { this.aiHeroChoice = e.target.value; });
     $('chk-bgm').addEventListener('change', (e) => this.audio.setBGM(e.target.checked));
-    $('chk-touch').checked = this.touchEnabled;
-    $('chk-touch').addEventListener('change', (e) => { this.touchEnabled = e.target.checked; });
 
-    $('btn-copy-link').addEventListener('click', () => {
-      const url = `${location.origin}${location.pathname}?room=${this.roomId}`;
-      navigator.clipboard?.writeText(url).catch(() => {});
-      $('btn-copy-link').textContent = '✅ 已复制!';
-      setTimeout(() => { $('btn-copy-link').textContent = '🔗 复制链接'; }, 2000);
+    // Platform Selection Modal & Switcher
+    const setPlatform = (isMobile) => {
+      this.touchEnabled = isMobile;
+      $('platform-modal').classList.add('hidden');
+      $('btn-switch-platform').textContent = isMobile ? '📱 手机版(点击切电脑)' : '💻 电脑版(点击切手机)';
+    };
+    $('btn-choose-mobile').addEventListener('click', () => setPlatform(true));
+    $('btn-choose-pc').addEventListener('click', () => setPlatform(false));
+    $('btn-switch-platform').addEventListener('click', () => setPlatform(!this.touchEnabled));
+    $('btn-switch-platform').textContent = this.touchEnabled ? '📱 手机版(点击切电脑)' : '💻 电脑版(点击切手机)';
+
+    // Room Code Create / Join (link stays unchanged!)
+    $('room-input').value = this.roomId;
+    $('btn-create-room').addEventListener('click', () => {
+      const code = ($('room-input').value || '').trim().toUpperCase().slice(0, 10) || ('306' + Math.random().toString(36).slice(2, 4).toUpperCase());
+      $('room-input').value = code;
+      this.roomId = code;
+      if (this.ws) { this.ws.close(); this.ws = null; }
+      $('room-code-label').textContent = this.roomId;
+      this._connectWS();
+    });
+    $('btn-join-room').addEventListener('click', () => {
+      const code = ($('room-input').value || '').trim().toUpperCase().slice(0, 10);
+      if (!code) { alert('请输入房间号！'); return; }
+      this.roomId = code;
+      if (this.ws) { this.ws.close(); this.ws = null; }
+      $('room-code-label').textContent = this.roomId;
+      this._connectWS();
     });
 
     $('btn-deploy').addEventListener('click', () => {
@@ -555,10 +601,12 @@ class DaBaoGeGame {
       if (this.state !== 'playing') return;
       if (e.code === 'KeyT' && this.playType === 'online' && this.isHost) this._toggleTimeStop();
       if (this._isPlayerFrozen()) return;
-      if (e.code === 'Space') this._tryJump();
-      if (e.code === 'KeyS') this._tryDash();
-      if (e.code === 'KeyE') this._tryHeroSkill();
-      if (e.code === 'KeyR') this._startReload();
+      const kb = this.keybinds;
+      if (e.code === kb.jump) this._tryJump();
+      if (e.code === kb.dash) this._tryDash();
+      if (e.code === kb.skill) this._tryHeroSkill();
+      if (e.code === kb.reload) this._startReload();
+      if (e.code === kb.swap && this.modeId !== 'sword_only') this._switchSlot((this.player.slot % 3) + 1);
       if (e.code === 'KeyG' && this.modeId !== 'sword_only') this._throwGrenade();
       if (e.code === 'KeyV') this._toggleView();
       if (e.code === 'Digit1') this._switchSlot(1);
@@ -582,7 +630,6 @@ class DaBaoGeGame {
     const center = { x: 0, y: 0 };
 
     joyZone.addEventListener('touchstart', (e) => {
-      if (e.target === $('tbtn-swap')) return;
       e.preventDefault();
       const t = e.changedTouches[0];
       joyTouchId = t.identifier;
@@ -664,24 +711,49 @@ class DaBaoGeGame {
     $('tbtn-skill').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryHeroSkill(); });
 
     const tThrow = $('tbtn-throw');
+    let throwTouchId = null;
+    let lastThrow = { x: 0, y: 0 };
     tThrow.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      const t = e.changedTouches[0];
+      throwTouchId = t.identifier;
+      lastThrow = { x: t.clientX, y: t.clientY };
       this.mouseDown = true;
       if (!this._isPlayerFrozen()) this._handlePrimaryAttack(true);
-    });
-    tThrow.addEventListener('touchend', () => { this.mouseDown = false; });
-    tThrow.addEventListener('touchcancel', () => { this.mouseDown = false; });
+    }, { passive: false });
+    tThrow.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!this.player || this.editingLayout) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== throwTouchId) continue;
+        const dx = t.clientX - lastThrow.x;
+        const dy = t.clientY - lastThrow.y;
+        lastThrow = { x: t.clientX, y: t.clientY };
+        const sens = this.isAiming ? 0.0068 : 0.0088;
+        this.player.yaw -= dx * sens;
+        this.player.pitch -= dy * (sens * 0.85);
+        this.player.pitch = Math.max(-1.42, Math.min(1.42, this.player.pitch));
+      }
+    }, { passive: false });
+    const stopThrow = () => { throwTouchId = null; this.mouseDown = false; };
+    tThrow.addEventListener('touchend', stopThrow);
+    tThrow.addEventListener('touchcancel', stopThrow);
   }
 
   _initLayoutEditor() {
-    const ids = ['joy-zone', 'tbtn-descend', 'tbtn-aim', 'tbtn-jump', 'tbtn-skill', 'tbtn-dash', 'tbtn-throw'];
+    const ids = [
+      'joy-zone', 'tbtn-descend', 'tbtn-aim', 'tbtn-jump', 'tbtn-skill', 'tbtn-dash', 'tbtn-throw', 'tbtn-swap',
+      'hud-top-left-stack', 'scoreboard-bar', 'hud-top-right',
+    ];
     let selectedEl = null;
+
+    const getEl = (id) => document.getElementById(id) || document.querySelector('.' + id);
 
     const applySaved = () => {
       try {
         const saved = JSON.parse(localStorage.getItem('dabao_touch_layout') || '{}');
         for (const id of ids) {
-          const el = $(id);
+          const el = getEl(id);
           const cfg = saved[id];
           if (el && cfg) {
             if (cfg.left !== undefined) { el.style.position = 'fixed'; el.style.left = cfg.left + 'px'; el.style.top = cfg.top + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; }
@@ -695,7 +767,7 @@ class DaBaoGeGame {
     const saveAll = () => {
       const data = {};
       for (const id of ids) {
-        const el = $(id);
+        const el = getEl(id);
         if (!el) continue;
         const m = (el.style.transform || '').match(/scale\(([^)]+)\)/);
         const scale = m ? parseFloat(m[1]) : 1;
@@ -709,23 +781,23 @@ class DaBaoGeGame {
       this.state = 'playing';
       this.editingLayout = true;
       $('touch-controls').classList.remove('hidden');
-      $('touch-controls').classList.add('editing-layout');
+      $('game-hud').classList.add('editing-layout');
       $('layout-editor-bar').classList.remove('hidden');
     });
 
     $('btn-layout-save').addEventListener('click', () => {
       saveAll();
       this.editingLayout = false;
-      $('touch-controls').classList.remove('editing-layout');
+      $('game-hud').classList.remove('editing-layout');
       $('layout-editor-bar').classList.add('hidden');
       $('touch-controls').classList.toggle('hidden', !this.touchEnabled);
-      for (const id of ids) $(id)?.classList.remove('selected-ctrl');
+      for (const id of ids) getEl(id)?.classList.remove('selected-ctrl');
     });
 
     $('btn-layout-reset').addEventListener('click', () => {
       localStorage.removeItem('dabao_touch_layout');
       for (const id of ids) {
-        const el = $(id);
+        const el = getEl(id);
         if (el) { el.style.cssText = ''; el.classList.remove('selected-ctrl'); }
       }
     });
@@ -735,7 +807,7 @@ class DaBaoGeGame {
     });
 
     for (const id of ids) {
-      const el = $(id);
+      const el = getEl(id);
       if (!el) continue;
       let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
       el.addEventListener('pointerdown', (e) => {
@@ -764,6 +836,57 @@ class DaBaoGeGame {
     }
   }
 
+  _initKeybindEditor() {
+    const labels = {
+      forward: '向前移动', backward: '向后移动', left: '向左移动', right: '向右移动',
+      jump: '跳跃/二段跳', dash: '冲刺技能', skill: '英雄技能', swap: '切换武器', reload: '换弹',
+    };
+    let listeningKey = null;
+
+    const renderList = () => {
+      const wrap = $('keybind-list');
+      wrap.innerHTML = '';
+      for (const [action, label] of Object.entries(labels)) {
+        const row = document.createElement('div');
+        row.className = 'kb-row';
+        row.innerHTML = `<span>${label}</span><button class="kb-btn">${this.keybinds[action]}</button>`;
+        const btn = row.querySelector('.kb-btn');
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.kb-btn').forEach((b) => b.classList.remove('listening'));
+          btn.classList.add('listening');
+          btn.textContent = '请按键...';
+          listeningKey = action;
+        });
+        wrap.appendChild(row);
+      }
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (!listeningKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.keybinds[listeningKey] = e.code;
+      localStorage.setItem('dabao_pc_keys', JSON.stringify(this.keybinds));
+      listeningKey = null;
+      renderList();
+    }, true);
+
+    $('btn-customize-keys').addEventListener('click', () => {
+      $('pause-modal').classList.add('hidden');
+      renderList();
+      $('keybind-modal').classList.remove('hidden');
+    });
+    $('btn-kb-reset').addEventListener('click', () => {
+      localStorage.removeItem('dabao_pc_keys');
+      this.keybinds = this._loadKeybinds();
+      renderList();
+    });
+    $('btn-kb-close').addEventListener('click', () => {
+      $('keybind-modal').classList.add('hidden');
+      $('pause-modal').classList.remove('hidden');
+    });
+  }
+
   _setPlayType(ptype) {
     this.playType = ptype;
     document.querySelectorAll('.playtype-btn').forEach((b) => b.classList.toggle('active', b.dataset.ptype === ptype));
@@ -771,9 +894,8 @@ class DaBaoGeGame {
     $('online-panel').classList.toggle('hidden', ptype !== 'online');
 
     if (ptype === 'online') {
-      $('room-code-label').textContent = this.roomId;
+      $('room-code-label').textContent = this.ws ? this.roomId : '未加入';
       $('btn-deploy-text').textContent = '进入场地 (等待房主开局)';
-      this._connectWS();
     } else {
       $('btn-deploy-text').textContent = '立即开战 (开始 1V1)';
       if (this.ws) { this.ws.close(); this.ws = null; }
@@ -872,6 +994,7 @@ class DaBaoGeGame {
           rp.group.visible = !msg.invis;
           const sb = rp.group.getObjectByName('ShieldBubble');
           if (sb) sb.visible = !!msg.shielded;
+          this._updateHandWeapon(rp.group, msg.slot || 1);
           rp.hp = msg.hp;
           rp.kills = msg.kills ?? rp.kills;
           rp.deaths = msg.deaths ?? rp.deaths;
@@ -1657,14 +1780,25 @@ class DaBaoGeGame {
     $('gameover-modal').classList.remove('hidden');
   }
 
+  _updateHandWeapon(group, slot) {
+    if (!group) return;
+    const hg = group.getObjectByName('HandGun');
+    const hn = group.getObjectByName('HandNade');
+    const hs = group.getObjectByName('HandSword');
+    if (hg) hg.visible = slot === 1;
+    if (hn) hn.visible = slot === 2;
+    if (hs) hs.visible = slot === 3;
+  }
+
   _getMoveDir() {
     const p = this.player;
+    const kb = this.keybinds;
     let f = this.joyVec.y;
     let s = this.joyVec.x;
-    if (this.keys['KeyW'] || this.keys['ArrowUp']) f += 1;
-    if (this.keys['ArrowDown']) f -= 1;
-    if (this.keys['KeyD'] || this.keys['ArrowRight']) s += 1;
-    if (this.keys['KeyA'] || this.keys['ArrowLeft']) s -= 1;
+    if (this.keys[kb.forward] || this.keys['ArrowUp']) f += 1;
+    if (this.keys[kb.backward] || this.keys['ArrowDown']) f -= 1;
+    if (this.keys[kb.right] || this.keys['ArrowRight']) s += 1;
+    if (this.keys[kb.left] || this.keys['ArrowLeft']) s -= 1;
 
     const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
     const right = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
@@ -1711,11 +1845,15 @@ class DaBaoGeGame {
     if (p.regenDelay > 0) p.regenDelay -= dt;
     else if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.20 * dt);
 
-    if (this.mouseDown && p.slot === 1) this._fireGun();
+    if (this.mouseDown) {
+      if (p.slot === 1) this._fireGun();
+      else if (p.slot === 2) this._throwGrenade();
+      else if (p.slot === 3) this._swingSword();
+    }
 
     const moveDir = this._getMoveDir();
-    // 0.6x normal speed, 1.0x when holding Longsword!
-    let spd = p.hero.speed * (p.slot === 3 ? 1.0 : 0.6);
+    // 0.75x normal speed, 1.0x when holding Longsword!
+    let spd = p.hero.speed * (p.slot === 3 ? 1.0 : 0.75);
     if (p.ghostMode) spd = p.hero.speed * 1.4;
     if (this.isAiming) spd *= 0.55;
 
@@ -1814,6 +1952,7 @@ class DaBaoGeGame {
       p.tpsModel.rotation.y = p.yaw + Math.PI;
       const sb = p.tpsModel.getObjectByName('ShieldBubble');
       if (sb) sb.visible = p.invulnTimer > 0 || p.shieldTimer > 0;
+      this._updateHandWeapon(p.tpsModel, p.slot);
     } else {
       this.camera.position.copy(eye);
     }
@@ -1827,7 +1966,7 @@ class DaBaoGeGame {
         this.netSyncTimer = 0.05;
         this._wsSend({
           type: 'state', x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw,
-          hp: p.hp, kills: p.kills, deaths: p.deaths,
+          hp: p.hp, kills: p.kills, deaths: p.deaths, slot: p.slot,
           invis: p.invisTimer > 0, shielded: p.invulnTimer > 0 || p.shieldTimer > 0,
         });
       }

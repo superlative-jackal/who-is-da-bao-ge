@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
   <script type="importmap">
     {
       "imports": {
@@ -30,6 +30,18 @@
       <div class="rotate-icon">📱↻</div>
       <h2>请将手机横屏游玩《谁是大爆哥》</h2>
       <p>横屏双拇指操作体验最佳</p>
+    </div>
+  </div>
+
+  <!-- Platform Selection Modal on Entry -->
+  <div id="platform-modal">
+    <div class="modal-card">
+      <h2>选择设备模式 // 谁是大爆哥</h2>
+      <p style="font-size:12px;color:#9ab0d0;margin:6px 0 14px;">随时可在大厅切换，自动适配操作方式</p>
+      <div class="platform-choices">
+        <button id="btn-choose-mobile" class="btn-deploy">📱 手机版<small>横屏双摇杆触控操作</small></button>
+        <button id="btn-choose-pc" class="btn-secondary" style="padding:14px;">💻 电脑版<small style="display:block;font-size:10px;opacity:0.8;">WASD移动 · 鼠标瞄准射击 · E冲刺 · R技能 · Q切武器</small></button>
+      </div>
     </div>
   </div>
 
@@ -135,12 +147,16 @@
         </div>
 
         <div id="online-panel" class="setup-box hidden">
+          <div class="room-join-row">
+            <input id="room-input" type="text" maxlength="10" placeholder="输入房间号 (如 306)" />
+            <button id="btn-create-room" class="btn-mini active">🏠 创建</button>
+            <button id="btn-join-room" class="btn-mini">🚪 加入</button>
+          </div>
           <div class="room-head">
-            <span>房间：<strong id="room-code-label">----</strong> (<span id="room-count">1</span>/4人)</span>
-            <button id="btn-copy-link" class="btn-mini">🔗 复制链接</button>
+            <span>当前房间：<strong id="room-code-label">未加入</strong> (<span id="room-count">0</span>/4人)</span>
           </div>
           <div id="room-players" class="room-players"></div>
-          <div id="room-status-hint" class="room-hint">等待房主开始对局...</div>
+          <div id="room-status-hint" class="room-hint">输入房间号创建或加入（房间链接永久不变）</div>
         </div>
 
         <div class="launch-controls">
@@ -150,7 +166,7 @@
           </button>
           <div class="audio-toggle-row">
             <label><input type="checkbox" id="chk-bgm" checked /> 配乐</label>
-            <label><input type="checkbox" id="chk-touch" /> 触控</label>
+            <button id="btn-switch-platform" class="btn-mini">📱/💻 切换端</button>
             <label><input type="checkbox" id="chk-tps" /> 第三人称</label>
           </div>
         </div>
@@ -234,7 +250,6 @@
     <div id="touch-controls" class="hidden">
       <div id="joy-zone">
         <div id="joy-base"><div id="joy-knob"></div></div>
-        <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
       </div>
       <div id="aim-zone"></div>
       <div class="touch-btns">
@@ -244,6 +259,7 @@
         <button id="tbtn-skill" class="t-btn skill">✨ 技能<small id="tbtn-skill-cd"></small></button>
         <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺<small id="tbtn-dash-cd"></small></button>
         <button id="tbtn-throw" class="t-btn throw">🔫 攻击</button>
+        <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
       </div>
     </div>
 
@@ -272,8 +288,21 @@
       </p>
       <div class="pause-btns">
         <button id="btn-resume" class="btn-deploy">继续游戏</button>
-        <button id="btn-customize-layout" class="btn-secondary">🎛 自定义按键位置与大小</button>
+        <button id="btn-customize-layout" class="btn-secondary">🎛 自定义界面与按键位置/大小</button>
+        <button id="btn-customize-keys" class="btn-secondary">⌨ 自定义电脑按键</button>
         <button id="btn-back-lobby" class="btn-secondary">返回大厅</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PC Keybind Modal -->
+  <div id="keybind-modal" class="hidden">
+    <div class="modal-card">
+      <h3>⌨ 自定义电脑端按键</h3>
+      <div id="keybind-list" class="keybind-list"></div>
+      <div class="pause-btns">
+        <button id="btn-kb-reset" class="btn-secondary">↺ 恢复默认</button>
+        <button id="btn-kb-close" class="btn-deploy">💾 保存并返回</button>
       </div>
     </div>
   </div>
@@ -294,6 +323,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=9"></script>
+  <script type="module" src="./src/game.js?v=10"></script>
 </body>
 </html>

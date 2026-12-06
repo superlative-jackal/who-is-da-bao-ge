@@ -486,3 +486,33 @@ html, body {
 .editing-layout .selected-ctrl {
   outline: 2px solid #2eff9c !important;
 }
+
+/* ==================== V10: PLATFORM MODAL, ROOM INPUT, BOTTOM-RIGHT SWAP, EDGE HUD ==================== */
+#platform-modal, #keybind-modal {
+  position: fixed; inset: 0; z-index: 80; background: rgba(5, 8, 18, 0.9);
+  display: flex; align-items: center; justify-content: center;
+}
+.platform-choices { display: flex; flex-direction: column; gap: 10px; }
+
+.room-join-row { display: flex; gap: 5px; align-items: center; }
+.room-join-row input {
+  flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.45); color: #fff; font-weight: 800; font-size: 12px; text-transform: uppercase;
+}
+
+.keybind-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; text-align: left; }
+.kb-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; background: rgba(255,255,255,0.05); padding: 6px 10px; border-radius: 7px; }
+.kb-btn { padding: 4px 12px; border-radius: 6px; border: 1px solid var(--cyan); background: rgba(45,226,255,0.16); color: #fff; font-weight: 800; cursor: pointer; }
+.kb-btn.listening { background: var(--amber); border-color: #fff; color: #000; }
+
+/* Push top HUD bars tightly to the very top edges/corners */
+.hud-top { top: 1px; left: 2px; right: 2px; }
+.editing-layout #hud-top-left-stack,
+.editing-layout #scoreboard-bar,
+.editing-layout .hud-top-right {
+  outline: 2px dashed #ffd447; cursor: grab; pointer-events: auto;
+}
+
+/* Put Swap Weapon at the very bottom-right corner */
+.touch-btns { right: 6px; bottom: 6px; gap: 7px; }
+#tbtn-swap { width: 46px; height: 46px; font-size: 11px; }

@@ -90,8 +90,9 @@ export class EffectsManager {
   }
 
   addSwordSlashArc(pos, yaw, isVertical, colorInt) {
-    const geo = new THREE.RingGeometry(1.3, 2.35, 22, 1, -Math.PI * 0.42, Math.PI * 0.84);
-    const mat = new THREE.MeshBasicMaterial({
+    const group = new THREE.Group();
+    const outerGeo = new THREE.RingGeometry(1.4, 3.25, 28, 1, -Math.PI * 0.46, Math.PI * 0.92);
+    const outerMat = new THREE.MeshBasicMaterial({
       color: colorInt,
       side: THREE.DoubleSide,
       transparent: true,
@@ -99,22 +100,30 @@ export class EffectsManager {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.copy(pos);
-    // Orient along player's facing yaw
+    const innerGeo = new THREE.RingGeometry(1.75, 2.75, 28, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    group.add(new THREE.Mesh(outerGeo, outerMat), new THREE.Mesh(innerGeo, innerMat));
+    group.position.copy(pos);
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    mesh.position.addScaledVector(fwd, 1.1);
-    mesh.rotation.order = 'YXZ';
-    mesh.rotation.y = yaw + Math.PI * 0.5;
+    group.position.addScaledVector(fwd, 1.2);
+    group.rotation.order = 'YXZ';
+    group.rotation.y = yaw + Math.PI * 0.5;
     if (isVertical) {
-      mesh.rotation.x = 0;
-      mesh.rotation.z = 0;
+      group.rotation.x = 0;
+      group.rotation.z = 0;
     } else {
-      mesh.rotation.x = Math.PI / 2;
-      mesh.rotation.y = yaw + Math.PI * 0.5;
+      group.rotation.x = Math.PI / 2;
+      group.rotation.y = yaw + Math.PI * 0.5;
     }
-    this.scene.add(mesh);
-    this.items.push({ mesh, vel: fwd.multiplyScalar(8.5), life: 0.24, maxLife: 0.24, type: 'slash' });
+    this.scene.add(group);
+    this.items.push({ mesh: group, vel: fwd.multiplyScalar(11.0), life: 0.36, maxLife: 0.36, type: 'slash' });
   }
 
   addShockwave(pos, colorInt, maxRadius = 8, life = 0.45) {
@@ -268,8 +277,10 @@ export class EffectsManager {
         else it.mesh.traverse((c) => { if (c.material) c.material.opacity = op; });
       } else if (it.type === 'slash') {
         it.mesh.position.addScaledVector(it.vel, dt);
-        it.mesh.scale.setScalar(1 + t * 0.55);
-        it.mesh.material.opacity = 1 - t;
+        it.mesh.scale.setScalar(1 + t * 0.65);
+        const op = 1 - t;
+        if (it.mesh.material) it.mesh.material.opacity = op;
+        else it.mesh.traverse((c) => { if (c.material) c.material.opacity = op; });
       } else if (it.type === 'ring') {
         const s = 0.5 + it.maxRadius * t;
         it.mesh.scale.setScalar(s);
