@@ -598,7 +598,17 @@ class DaBaoGeGame {
     $('btn-hud-menu').addEventListener('click', () => {
       if (document.pointerLockElement) document.exitPointerLock();
       this.state = 'paused';
+      $('host-pause-panel').classList.toggle('hidden', !(this.playType === 'online' && this.isHost));
       $('pause-modal').classList.remove('hidden');
+    });
+    $('btn-pause-ghost').addEventListener('click', () => this._toggleGhostMode());
+    $('btn-pause-timestop').addEventListener('click', () => this._toggleTimeStop());
+    $('btn-pause-announce').addEventListener('click', () => $('btn-announce').click());
+    $('btn-pause-endround').addEventListener('click', () => {
+      $('btn-endround').click();
+      $('pause-modal').classList.add('hidden');
+      this.state = 'playing';
+      if (!this.touchEnabled) this._requestLock();
     });
     $('btn-resume').addEventListener('click', () => {
       $('pause-modal').classList.add('hidden');
@@ -633,6 +643,7 @@ class DaBaoGeGame {
         this.mouseDown = false;
         this.state = 'paused';
         $('scope-overlay').classList.remove('active');
+        $('host-pause-panel').classList.toggle('hidden', !(this.playType === 'online' && this.isHost));
         $('pause-modal').classList.remove('hidden');
       } else if (this.isPointerLocked && this.state === 'paused') {
         this.state = 'playing';
@@ -1406,7 +1417,7 @@ class DaBaoGeGame {
 
     const hero = HEROES[this.selectedHeroIdx];
     const mode = GAME_MODES[this.modeId];
-    this.isTPS = $('chk-tps').checked;
+    this.isTPS = false;
 
     const sp = this._getMySpawnPoint();
 

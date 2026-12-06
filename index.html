@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <script type="importmap">
     {
       "imports": {
@@ -329,6 +329,15 @@
         <span><b>1 / 2 / 3</b> 切枪/雷/剑</span>
         <span><b>R / V</b> 换弹 / 切换视角</span>
       </p>
+      <div id="host-pause-panel" class="hidden" style="margin:8px 0;padding:8px;background:rgba(45,226,255,0.08);border:1px solid var(--cyan);border-radius:10px;">
+        <div style="font-size:11px;font-weight:800;color:var(--cyan);margin-bottom:6px;">👑 房主特权控制台</div>
+        <div class="seg-row" style="justify-content:center;">
+          <button id="btn-pause-ghost" class="btn-mini">👻 幽灵模式</button>
+          <button id="btn-pause-timestop" class="btn-mini">⏸ 全场时停</button>
+          <button id="btn-pause-announce" class="btn-mini">📢 全服通告</button>
+          <button id="btn-pause-endround" class="btn-mini active">▶ 开局/结束</button>
+        </div>
+      </div>
       <div class="pause-btns">
         <button id="btn-resume" class="btn-deploy">继续游戏</button>
         <button id="btn-customize-layout" class="btn-secondary">🎛 自定义界面与按键位置/大小</button>
@@ -366,6 +375,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=11"></script>
+  <script type="module" src="./src/game.js?v=12"></script>
 </body>
 </html>
