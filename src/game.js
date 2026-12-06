@@ -1189,7 +1189,8 @@ class DaBaoGeGame {
           if (!rp.inMatch) { rp.inMatch = true; this.scene.add(rp.group); }
           rp.group.position.set(msg.x, msg.y, msg.z);
           rp.group.rotation.y = (msg.bodyYaw ?? msg.yaw) + Math.PI;
-          rp.group.rotation.x = msg.dead ? -Math.PI / 2 : msg.prone ? -1.35 : 0;
+          rp.dead = !!msg.dead;
+          rp.group.rotation.x = rp.dead ? -Math.PI / 2 : msg.prone ? -1.35 : 0;
           rp.group.visible = !msg.invis;
           const sb = rp.group.getObjectByName('ShieldBubble');
           if (sb) sb.visible = !!msg.shielded;
@@ -1743,9 +1744,9 @@ class DaBaoGeGame {
       this._applyViewMode();
       this._announce('双持两倍火力！', '10 秒内左右手双持狂暴输出！', '#ff2e88');
     } else if (id === 'volt') {
-      // 10s damage-immune shield
-      p.shieldTimer = 10.0;
-      this._announce('绝对免伤护盾！', '10 秒内免疫一切伤害！', '#2eff9c');
+      // 5s damage-immune shield
+      p.shieldTimer = 5.0;
+      this._announce('绝对免伤护盾！', '5 秒内免疫一切伤害！', '#2eff9c');
     }
   }
 
@@ -1801,8 +1802,8 @@ class DaBaoGeGame {
 
     this.audio.playShot(isSniper ? 'volt' : p.hero.id, isSniper);
 
-    // Camo Sniper = 999 (1-shot kill!); Gun = 5-shot scoped, 8-shot unscoped
-    const dmg = isSniper ? 999 : this.isAiming ? (mode.maxHp / 5) : (mode.maxHp / 8);
+    // Camo Sniper = 999 (1-shot kill!); Gun = 15-shot kill (scoped or unscoped)
+    const dmg = isSniper ? 999 : (mode.maxHp / 15);
     const muzzle = new THREE.Vector3(0.24, -0.15, -0.75).applyMatrix4(this.camera.matrixWorld);
 
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
@@ -1911,13 +1912,11 @@ class DaBaoGeGame {
   _throwGrenade() {
     const p = this.player;
     const mode = GAME_MODES[this.modeId];
-    if (!p || p.throwCd > 0 || mode.swordOnly || p.nadeOverheated) return;
+    if (!p || p.throwCd > 0 || mode.swordOnly) return;
     if (!mode.infinite && p.grenades <= 0) return;
 
     if (!mode.infinite) p.grenades--;
     p.throwCd = mode.throwCooldown * (p.dualTimer > 0 ? 0.5 : 1.0);
-    p.nadeHeat = Math.min(100, p.nadeHeat + 36);
-    if (p.nadeHeat >= 100) p.nadeOverheated = true;
     this.audio.playDash();
 
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')).normalize();
@@ -2029,9 +2028,8 @@ class DaBaoGeGame {
           { id: 'ai', name: `${this.ai.hero.shortName}[AI]`, portrait: this.ai.hero.portrait, kills: this.ai.kills, deaths: this.ai.deaths },
         ]);
       } else {
-        this.ai.hp = this.ai.maxHp;
-        this.ai.invulnTimer = 3.0;
-        this.ai.group.position.copy(this.arena.spawnPoints[Math.floor(Math.random() * 4)]);
+        this.ai.downTimer = 2.2;
+        this.ai.group.rotation.x = -Math.PI / 2;
       }
     }
   }
@@ -2131,7 +2129,7 @@ class DaBaoGeGame {
       b.classList.add('hidden');
       this.ceremonyActive = false;
       this._showRankingsModal(sorted);
-    }, 3200);
+    }, 6500);
   }
 
   _triggerOnlineMatchOver() {
@@ -2143,7 +2141,7 @@ class DaBaoGeGame {
     }
     rankings.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     this._wsSend({ type: 'match_over', rankings });
-    this._showRankingsModal(rankings);
+    this._triggerVictoryCeremony(rankings);
   }
 
   _showRankingsModal(rankings) {
@@ -2395,7 +2393,19 @@ class DaBaoGeGame {
 
   _updateAI(dt) {
     const ai = this.ai;
-    if (!ai || ai.hp <= 0) return;
+    if (!ai) return;
+    if (ai.downTimer > 0) {
+      ai.downTimer -= dt;
+      ai.group.rotation.x = -Math.PI / 2;
+      if (ai.downTimer <= 0) {
+        ai.hp = ai.maxHp;
+        ai.invulnTimer = 3.0;
+        ai.group.rotation.x = 0;
+        ai.group.position.copy(this.arena.spawnPoints[Math.floor(Math.random() * 4)]);
+      }
+      return;
+    }
+    if (ai.hp <= 0) return;
     if (ai.invulnTimer > 0) ai.invulnTimer = Math.max(0, ai.invulnTimer - dt);
     if (ai.freezeTimer > 0) { ai.freezeTimer -= dt; return; }
     if (ai.regenDelay > 0) ai.regenDelay -= dt;
@@ -2472,66 +2482,34 @@ class DaBaoGeGame {
 
         if (pos.y < r) {
           pos.y = r;
-          if (Math.abs(g.vel.y) > 1.2 && g.bounces < 2) {
-            g.vel.y = -g.vel.y * restitution;
-            g.bounces++;
-          } else {
-            g.vel.y = 0;
-            if (g.bounces >= 2) { g.vel.x = 0; g.vel.z = 0; }
-          }
-          const drag = Math.exp(-5.2 * sdt);
-          g.vel.x *= drag;
-          g.vel.z *= drag;
-          if (Math.hypot(g.vel.x, g.vel.z) < 0.35) { g.vel.x = 0; g.vel.z = 0; }
+          g.bounces++;
+          g.life = 0;
+          break;
         }
 
         const bounceWall = (axis, sign) => {
-          if (g.bounces < 2) {
-            g.vel[axis] = sign * Math.abs(g.vel[axis]) * restitution;
-            g.bounces++;
-          } else {
-            g.vel.set(0, 0, 0);
-          }
+          g.bounces++;
+          g.life = 0;
         };
-        if (pos.x > 33 - r) { pos.x = 33 - r; bounceWall('x', -1); }
-        if (pos.x < -33 + r) { pos.x = -33 + r; bounceWall('x', 1); }
-        if (pos.z > 28 - r) { pos.z = 28 - r; bounceWall('z', -1); }
-        if (pos.z < -28 + r) { pos.z = -28 + r; bounceWall('z', 1); }
+        if (pos.x > 33 - r) { pos.x = 33 - r; bounceWall('x', -1); break; }
+        if (pos.x < -33 + r) { pos.x = -33 + r; bounceWall('x', 1); break; }
+        if (pos.z > 28 - r) { pos.z = 28 - r; bounceWall('z', -1); break; }
+        if (pos.z < -28 + r) { pos.z = -28 + r; bounceWall('z', 1); break; }
 
+        let hitCollider = false;
         for (const box of this.arena.colliders) {
           if (
             pos.x + r > box.min.x && pos.x - r < box.max.x &&
             pos.y + r > box.min.y && pos.y - r < box.max.y &&
             pos.z + r > box.min.z && pos.z - r < box.max.z
           ) {
-            const ox1 = (box.max.x + r) - pos.x, ox2 = pos.x - (box.min.x - r);
-            const oy1 = (box.max.y + r) - pos.y, oy2 = pos.y - (box.min.y - r);
-            const oz1 = (box.max.z + r) - pos.z, oz2 = pos.z - (box.min.z - r);
-            const minPen = Math.min(ox1, ox2, oy1, oy2, oz1, oz2);
-
-            if (minPen === oy1) {
-              pos.y = box.max.y + r;
-              if (Math.abs(g.vel.y) > 1.0 && g.bounces < 2) {
-                g.vel.y = Math.abs(g.vel.y) * restitution;
-                g.bounces++;
-              } else {
-                g.vel.y = 0;
-                if (g.bounces >= 2) { g.vel.x = 0; g.vel.z = 0; }
-              }
-              g.vel.x *= 0.88; g.vel.z *= 0.88;
-            } else if (minPen === oy2) {
-              pos.y = box.min.y - r; bounceWall('y', -1);
-            } else if (minPen === ox1) {
-              pos.x = box.max.x + r; bounceWall('x', 1);
-            } else if (minPen === ox2) {
-              pos.x = box.min.x - r; bounceWall('x', -1);
-            } else if (minPen === oz1) {
-              pos.z = box.max.z + r; bounceWall('z', 1);
-            } else {
-              pos.z = box.min.z - r; bounceWall('z', -1);
-            }
+            g.bounces++;
+            g.life = 0;
+            hitCollider = true;
+            break;
           }
         }
+        if (hitCollider) break;
       }
 
       if (g.life <= 0) {
@@ -2937,9 +2915,16 @@ class DaBaoGeGame {
   }
 
   _updateSpectatorCamera(targetPos, dt) {
-    const ang = this.elapsed * 0.8;
-    const camPos = targetPos.clone().add(new THREE.Vector3(Math.sin(ang) * 4.5, 2.6, Math.cos(ang) * 4.5));
-    this.camera.position.lerp(camPos, Math.min(1, 8 * dt));
+    const yaw = this.player ? this.player.yaw : this.elapsed * 0.8;
+    const pitch = this.player ? this.player.pitch : -0.35;
+    const dist = 5.2;
+    const horiz = Math.cos(pitch) * dist;
+    const camPos = targetPos.clone().add(new THREE.Vector3(
+      Math.sin(yaw) * horiz,
+      Math.max(0.6, 1.8 - Math.sin(pitch) * dist),
+      Math.cos(yaw) * horiz
+    ));
+    this.camera.position.lerp(camPos, Math.min(1, 14 * dt));
     this.camera.lookAt(targetPos.x, targetPos.y + 1.2, targetPos.z);
   }
 
@@ -2993,6 +2978,17 @@ class DaBaoGeGame {
         p.tpsModel.rotation.x = -Math.PI / 2;
         const killerObj = p.killerId === 'ai' ? this.ai?.group : this.remotePlayers.get(p.killerId)?.group;
         if (killerObj) this._updateSpectatorCamera(killerObj.position, dt);
+        if (this.playType === 'online') {
+          this.netSyncTimer -= dt;
+          if (this.netSyncTimer <= 0) {
+            this.netSyncTimer = 0.08;
+            this._wsSend({
+              type: 'state', x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, bodyYaw: p.bodyYaw,
+              hp: 0, kills: p.kills, deaths: p.deaths, slot: p.slot,
+              prone: false, dead: true, invis: false, shielded: false,
+            });
+          }
+        }
         if (p.respawnTimer <= 0) {
           const mode = GAME_MODES[this.modeId];
           p.hp = mode.maxHp; p.ammo = p.magSize; p.grenades = mode.startGrenades;

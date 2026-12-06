@@ -53,7 +53,7 @@ export const HEROES = [
     speed: 9.8,
     jumpForce: 10.5,
     dash: { name: '量子短距跃迁', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
-    skill: { name: '免伤量子护盾', desc: '开启 10 秒绝对免伤护盾，免疫一切伤害（30秒冷却）。', cooldown: 30.0 },
+    skill: { name: '免伤量子护盾', desc: '开启 5 秒绝对免伤护盾，免疫一切伤害（30秒冷却）。', cooldown: 30.0 },
   },
 ];
 
@@ -61,7 +61,7 @@ export const GAME_MODES = {
   limited: {
     id: 'limited',
     label: '有限手雷',
-    desc: '100 HP · 步枪(8发死/开镜5发) + 5颗手雷(可拾取) + 长剑(3刀死)',
+    desc: '100 HP · 步枪(15发死) + 5颗手雷(可拾取) + 长剑(3刀死)',
     maxHp: 100,
     startGrenades: 5,
     maxGrenades: 8,
