@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
   <script type="importmap">
     {
       "imports": {
@@ -229,7 +229,7 @@
         <div class="score-pill">
           <div><small>杀</small><strong id="hud-kills">0</strong></div>
           <div><small>死</small><strong id="hud-deaths">0</strong></div>
-          <button id="btn-free-cursor" class="btn-mini hidden" title="Alt解锁鼠标">🖱</button>
+          <button id="btn-free-cursor" class="btn-mini hidden" title="Tab或Alt解锁鼠标">🖱</button>
           <button id="btn-ghost" class="btn-mini hidden" title="F1幽灵">👻</button>
           <button id="btn-timestop" class="btn-mini hidden" title="F2时停">⏸</button>
           <button id="btn-announce" class="btn-mini hidden" title="F3通告">📢</button>
@@ -258,7 +258,7 @@
     </div>
 
     <div id="timestop-banner" class="hidden">⏸ 时停生效中</div>
-    <div id="warmup-banner" class="hidden">⏳ 热身中（暂不计分）· 等待房主点击右上角「▶ 开局」</div>
+    <div id="warmup-banner" class="hidden">⏳ 热身中（暂不计分）· 房主按 Tab 解锁鼠标点右上角「▶开局」或按 Esc 打开控制台</div>
     <div id="top-record-banner" class="hidden"></div>
     <div id="global-announce-banner" class="hidden"></div>
 
@@ -281,9 +281,9 @@
 
     <!-- Spectator Controls & Left Chat -->
     <div id="spectator-bar" class="hidden">
-      <button id="btn-spec-prev" class="btn-mini">◀ 上一位</button>
+      <button id="btn-spec-prev" class="btn-mini">◀ 上一位 (←)</button>
       <span id="spec-target-name">观战中</span>
-      <button id="btn-spec-next" class="btn-mini">下一位 ▶</button>
+      <button id="btn-spec-next" class="btn-mini">下一位 (→) ▶</button>
     </div>
     <div id="spectator-chat" class="hidden">
       <div id="chat-messages"></div>
@@ -389,6 +389,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=13"></script>
+  <script type="module" src="./src/game.js?v=14"></script>
 </body>
 </html>

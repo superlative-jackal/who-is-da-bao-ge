@@ -164,43 +164,42 @@ export class EffectsManager {
     this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1, 0)), colorInt, 36, 15);
   }
 
-  addHugeExplosion(pos, colorInt = 0xff6b1a) {
-    // Inner white-hot flash sphere
+  addHugeExplosion(pos, colorInt = 0xff6b1a, radius = 8.5) {
+    // Inner white-hot flash sphere (scaled within damage radius)
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const core = new THREE.Mesh(this._unitSphere, coreMat);
     core.position.copy(pos);
-    core.scale.setScalar(0.8);
+    core.scale.setScalar(0.5);
     this.scene.add(core);
-    this.items.push({ mesh: core, life: 0.45, maxLife: 0.45, maxRadius: 5.5, type: 'fireball' });
+    this.items.push({ mesh: core, life: 0.28, maxLife: 0.28, maxRadius: radius * 0.42, type: 'fireball' });
 
-    // Outer fireball sphere
+    // Outer fireball sphere (stays within damage radius)
     const outerMat = new THREE.MeshBasicMaterial({
       color: colorInt,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const outer = new THREE.Mesh(this._unitSphere, outerMat);
     outer.position.copy(pos);
-    outer.scale.setScalar(1.1);
+    outer.scale.setScalar(0.7);
     this.scene.add(outer);
-    this.items.push({ mesh: outer, life: 0.68, maxLife: 0.68, maxRadius: 9.2, type: 'fireball' });
+    this.items.push({ mesh: outer, life: 0.42, maxLife: 0.42, maxRadius: radius * 0.78, type: 'fireball' });
 
-    // 3 layered shockwave rings
-    this.addShockwave(pos, 0xffffff, 10, 0.42);
-    this.addShockwave(pos, colorInt, 15, 0.65);
-    this.addShockwave(pos, 0xff2e55, 19, 0.82);
+    // 2 shockwave rings matching exact damage boundary
+    this.addShockwave(pos, 0xffffff, radius * 0.65, 0.30);
+    this.addShockwave(pos, colorInt, radius, 0.44);
 
-    // Massive debris & spark burst
-    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xffaa22, 32, 18);
-    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.6, 0)), colorInt, 24, 14);
+    // Compact debris & spark burst within damage radius
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xffaa22, 16, 10);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.5, 0)), colorInt, 12, 7.5);
   }
 
   addCryoDome(pos, radius = 6.5, duration = 7.0) {

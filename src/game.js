@@ -550,7 +550,7 @@ class DaBaoGeGame {
         document.querySelectorAll('.fmt-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         this.format = btn.dataset.fmt;
-        $('duel-role-row').classList.toggle('hidden', this.format !== 'duel');
+        $('duel-role-row').classList.toggle('hidden', this.playType !== 'online');
         $('team-pick-row').classList.toggle('hidden', this.format !== 'team');
         if (this.playType === 'online' && this.ws && this.isHost) {
           this._wsSend({ type: 'set_mode', mode: this.modeId, format: this.format });
@@ -577,7 +577,7 @@ class DaBaoGeGame {
       this._wsSend({ type: 'select_hero', hero: HEROES[this.selectedHeroIdx].id, name: this.playerName, team: 'blue' });
     });
 
-    $('btn-spec-prev').addEventListener('click', () => { this.specIndex = Math.max(0, this.specIndex - 1); });
+    $('btn-spec-prev').addEventListener('click', () => { this.specIndex -= 1; });
     $('btn-spec-next').addEventListener('click', () => { this.specIndex += 1; });
     $('btn-chat-send').addEventListener('click', () => {
       const txt = ($('chat-input').value || '').trim();
@@ -608,6 +608,7 @@ class DaBaoGeGame {
       if (document.pointerLockElement) document.exitPointerLock();
       this.state = 'paused';
       $('host-pause-panel').classList.toggle('hidden', !(this.playType === 'online' && this.isHost));
+      $('btn-pause-endround').textContent = this.matchActive ? '⏹ 结束本局' : '▶ 开始计分对局';
       $('pause-modal').classList.remove('hidden');
     });
     $('btn-pause-ghost').addEventListener('click', () => this._toggleGhostMode());
@@ -658,6 +659,7 @@ class DaBaoGeGame {
         this.state = 'paused';
         $('scope-overlay').classList.remove('active');
         $('host-pause-panel').classList.toggle('hidden', !(this.playType === 'online' && this.isHost));
+        $('btn-pause-endround').textContent = this.matchActive ? '⏹ 结束本局' : '▶ 开始计分对局';
         $('pause-modal').classList.remove('hidden');
       } else if (this.isPointerLocked && this.state === 'paused') {
         this.state = 'playing';
@@ -666,11 +668,14 @@ class DaBaoGeGame {
     });
 
     document.addEventListener('mousemove', (e) => {
-      // Allow looking around even when frozen/controlled!
+      // Allow looking around even when frozen/controlled; clamp spikes to prevent sky-snapping!
       if (this.state !== 'playing' || !this.isPointerLocked || !this.player) return;
-      const sens = this.isAiming ? 0.0020 : 0.0028;
-      this.player.yaw -= e.movementX * sens;
-      this.player.pitch -= e.movementY * sens;
+      if (Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
+      const dx = Math.max(-65, Math.min(65, e.movementX));
+      const dy = Math.max(-65, Math.min(65, e.movementY));
+      const sens = this.isAiming ? 0.0015 : 0.0021;
+      this.player.yaw -= dx * sens;
+      this.player.pitch -= dy * sens;
       this.player.pitch = Math.max(-1.42, Math.min(1.42, this.player.pitch));
     });
 
@@ -714,7 +719,7 @@ class DaBaoGeGame {
     window.addEventListener('keydown', (e) => {
       this.keys[e.code] = true;
       if (this.state !== 'playing') return;
-      if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      if (e.code === 'Tab' || e.code === 'AltLeft' || e.code === 'AltRight') {
         e.preventDefault();
         this.cursorUnlocked = !this.cursorUnlocked;
         $('btn-free-cursor').classList.toggle('active', this.cursorUnlocked);
@@ -726,6 +731,10 @@ class DaBaoGeGame {
         e.preventDefault();
         this._toggleTacticalMap();
         return;
+      }
+      if (this.myRole === 'spectator' && !e.target?.matches?.('input, textarea')) {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { this.specIndex -= 1; return; }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { this.specIndex += 1; return; }
       }
       if (this.playType === 'online' && this.isHost) {
         if (e.code === 'F1') { e.preventDefault(); this._toggleGhostMode(); }
@@ -1090,7 +1099,7 @@ class DaBaoGeGame {
         this.format = msg.format || 'ffa';
         document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === this.modeId));
         document.querySelectorAll('.fmt-btn').forEach((b) => b.classList.toggle('active', b.dataset.fmt === this.format));
-        $('duel-role-row').classList.toggle('hidden', this.format !== 'duel');
+        $('duel-role-row').classList.toggle('hidden', this.playType !== 'online');
         $('team-pick-row').classList.toggle('hidden', this.format !== 'team');
         this._updateModeUI();
         $('room-count').textContent = msg.players.length;
@@ -1392,7 +1401,7 @@ class DaBaoGeGame {
     $('pause-modal').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
 
-    const isSpectator = this.playType === 'online' && this.format === 'duel' && this.myRole === 'spectator';
+    const isSpectator = this.playType === 'online' && this.myRole === 'spectator';
     $('touch-controls').classList.toggle('hidden', !this.touchEnabled || isSpectator);
     $('spectator-bar').classList.toggle('hidden', !isSpectator);
     $('spectator-chat').classList.toggle('hidden', !isSpectator);
@@ -1419,7 +1428,7 @@ class DaBaoGeGame {
       gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span><span><b>点击小地图</b> 放大战术地图</span>';
     } else {
       const kb = this.keybinds;
-      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称观察</span><span><b>左键 / 右键</b> 攻击 / 点按或长按瞄准</span><span><b>Alt / T</b> 解锁鼠标 / 放大地图</span>`;
+      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称观察</span><span><b>左键 / 右键</b> 攻击 / 点按或长按瞄准</span><span><b>Tab / T</b> 解锁鼠标 / 放大地图</span>`;
     }
     const guideEl = $('controls-guide-overlay');
     clearTimeout(this._guideFadeTimer);
@@ -1954,7 +1963,7 @@ class DaBaoGeGame {
     const pos = g.mesh.position.clone();
     const mode = GAME_MODES[this.modeId];
     this.scene.remove(g.mesh);
-    this.effects.addHugeExplosion(pos, 0x7a9a38);
+    this.effects.addHugeExplosion(pos, 0x7a9a38, mode.nadeRadius || 8.5);
     this.audio.playHugeExplosion();
     this.cameraShake = Math.max(this.cameraShake, 0.5);
 
@@ -2968,9 +2977,12 @@ class DaBaoGeGame {
       } else if (this.myRole === 'spectator') {
         const fighters = [...this.remotePlayers.values()].filter((r) => r.inMatch);
         if (fighters.length > 0) {
-          const target = fighters[this.specIndex % fighters.length];
-          $('spec-target-name').textContent = `观战: ${target.name}`;
+          const idx = ((this.specIndex % fighters.length) + fighters.length) % fighters.length;
+          const target = fighters[idx];
+          $('spec-target-name').textContent = `观战: ${target.name} (${idx + 1}/${fighters.length})`;
           this._updateSpectatorCamera(target.group.position, dt);
+        } else {
+          $('spec-target-name').textContent = '等待参战玩家进入...';
         }
         this._updateGrenades(dt);
       } else if (p.respawnTimer > 0) {

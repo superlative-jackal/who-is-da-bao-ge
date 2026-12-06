@@ -173,6 +173,8 @@ export class GiantDormArena {
         const sz = b.z + 3.6 - step * 0.85;
         this._addBox(2.1, 0.24, 0.95, stair1X, sy, sz, metalMat);
       }
+      // Top landing platform for 1st-floor stairs bridging smoothly onto the desk (y = 4.2, top = 4.475)
+      this._addBox(3.4, 0.55, 2.6, b.x + b.side * 6.45, 4.2, b.z - 4.85, woodMat);
 
       // 2nd-Floor Hollow Staircase on INNER side (10 steps, walkable space before 1st & after last step!)
       const stair2X = b.x + b.side * 3.4;
