@@ -403,8 +403,12 @@ html, body {
 .hud-vitals-compact { padding: 3px 6px; gap: 5px; border-radius: 7px; }
 .hud-vitals-compact img { display: none; }
 .hud-hero-name { font-size: 10px; margin-bottom: 1px; }
-.bar-wrap { width: 84px; height: 11px; }
-.bar-wrap span { font-size: 8px; line-height: 11px; padding-left: 4px; }
+.bar-wrap { width: 112px; height: 15px; }
+.bar-wrap span { font-size: 10px; line-height: 15px; padding-left: 6px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
+.hp-row { display: flex; align-items: center; gap: 5px; }
+#hud-hp-delta { font-size: 12px; font-weight: 900; min-width: 26px; text-shadow: 0 1px 3px #000; }
+#hud-hp-delta.dmg { color: #ff3b5c; }
+#hud-hp-delta.heal { color: #2eff9c; }
 .ammo-mini-box { margin-left: 2px; gap: 1px; }
 .w-pill { font-size: 9px; padding: 1px 5px; }
 .ammo-line { font-size: 10px; gap: 4px; }
@@ -577,6 +581,27 @@ html, body {
 .chat-line { color: #eef6ff; background: rgba(255,255,255,0.06); padding: 2px 5px; border-radius: 4px; }
 .chat-input-row { display: flex; gap: 4px; }
 .chat-input-row input { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: #fff; font-size: 11px; }
+
+#heal-vignette {
+  position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0;
+  background: radial-gradient(circle, transparent 58%, rgba(46, 255, 156, 0.28) 100%);
+  transition: opacity 0.25s ease;
+}
+#heal-vignette.active { opacity: 1; }
+#self-float-layer {
+  position: fixed; inset: 0; pointer-events: none; z-index: 28; overflow: hidden;
+}
+.self-float-num {
+  position: absolute; font-size: 22px; font-weight: 900;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  animation: selfFloatUp 0.95s ease-out forwards;
+}
+.self-float-num.dmg { color: #ff3b5c; }
+.self-float-num.heal { color: #2eff9c; }
+@keyframes selfFloatUp {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+}
 
 #pc-skill-panel {
   position: fixed; right: 8px; top: 148px; z-index: 30; pointer-events: none;

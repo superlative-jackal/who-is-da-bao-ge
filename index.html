@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <script type="importmap">
     {
       "imports": {
@@ -17,6 +17,8 @@
 <body>
   <div id="canvas-wrap"></div>
   <div id="damage-vignette"></div>
+  <div id="heal-vignette"></div>
+  <div id="self-float-layer"></div>
   <div id="scope-overlay">
     <div class="scope-ring"></div>
     <div class="scope-cross-h"></div>
@@ -199,9 +201,12 @@
           <img id="hud-avatar" src="" alt="Hero" />
           <div>
             <div class="hud-hero-name" id="hud-hero-name">FROST-01</div>
-            <div class="bar-wrap hp">
-              <div class="bar-fill" id="hud-hp-fill"></div>
-              <span id="hud-hp-text">100 / 100</span>
+            <div class="hp-row">
+              <div class="bar-wrap hp">
+                <div class="bar-fill" id="hud-hp-fill"></div>
+                <span id="hud-hp-text">100 / 100</span>
+              </div>
+              <span id="hud-hp-delta"></span>
             </div>
           </div>
           <div class="ammo-mini-box">
@@ -305,7 +310,7 @@
     <div id="pc-skill-panel" class="hidden">
       <div class="pc-sk-item" id="pc-sk-dash"><span class="pc-sk-key">SHIFT</span><span class="pc-sk-name">冲刺</span><strong id="pc-cd-dash">就绪</strong></div>
       <div class="pc-sk-item" id="pc-sk-hero"><span class="pc-sk-key">E</span><span class="pc-sk-name">技能</span><strong id="pc-cd-hero">就绪</strong></div>
-      <div class="pc-sk-item" id="pc-sk-fly"><span class="pc-sk-key">Z</span><span class="pc-sk-name">飞行</span><strong id="pc-cd-fly">就绪</strong></div>
+      <div class="pc-sk-item" id="pc-sk-fly"><span class="pc-sk-key">B</span><span class="pc-sk-name">飞行</span><strong id="pc-cd-fly">就绪</strong></div>
     </div>
 
     <!-- Mobile Landscape Touch Controls -->
@@ -397,6 +402,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=17"></script>
+  <script type="module" src="./src/game.js?v=18"></script>
 </body>
 </html>

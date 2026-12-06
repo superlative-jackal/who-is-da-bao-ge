@@ -39,7 +39,7 @@ export const HEROES = [
     speed: 9.8,
     jumpForce: 10.5,
     dash: { name: '暗影短距瞬步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
-    skill: { name: '爆裂雷阵', desc: '朝四面八方扔出 20 个手雷立即爆炸，自己不受伤害（30秒冷却）。', cooldown: 30.0 },
+    skill: { name: '爆裂雷阵', desc: '朝四面八方扔出 20 个手雷立即爆炸，正中一个即击杀，自己不受伤害（30秒冷却）。', cooldown: 30.0 },
   },
   {
     id: 'volt',
