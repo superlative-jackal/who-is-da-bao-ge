@@ -10,6 +10,7 @@ export class GiantDormArena {
     this.rayMeshes = [];
     this.pickups = [];
     this.medkits = [];
+    this.snipers = [];
     this.fanGroup = null;
 
     // 4 spawn points: East, South, West, North (东、南、西、北)
@@ -55,6 +56,27 @@ export class GiantDormArena {
     return mesh;
   }
 
+  _buildCamoSniperMesh() {
+    const g = new THREE.Group();
+    const camoMat = new THREE.MeshStandardMaterial({ color: 0x3b5e2b, roughness: 0.45, metalness: 0.4 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x161d14, metalness: 0.7, roughness: 0.3 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 1.55), camoMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.1, 10), darkMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.04, -1.2);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 10), darkMat);
+    scope.rotation.x = Math.PI / 2;
+    scope.position.set(0, 0.19, -0.1);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.9, 0.05, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x4dff6a })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.2;
+    g.add(body, barrel, scope, ring);
+    return g;
+  }
+
   build() {
     const floorMat = new THREE.MeshStandardMaterial({ map: this._makeTileTexture(), roughness: 0.65, metalness: 0.08 });
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.85 });
@@ -65,14 +87,12 @@ export class GiantDormArena {
     const curtainMat = new THREE.MeshStandardMaterial({ color: 0x2d6bc4, roughness: 0.7, side: THREE.DoubleSide });
     const acMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.35 });
 
-    // Giant 4-Person Dorm Room: 68m wide x 58m deep x 22m tall!
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(68, 58), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
     this.rayMeshes.push(floor);
 
-    // Ceiling
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(68, 58), wallMat);
     ceil.rotation.x = Math.PI / 2;
     ceil.position.y = 22;
@@ -82,17 +102,14 @@ export class GiantDormArena {
     this._addBox(68, 22, 1.5, 0, 11, 29, wallMat);
     this._addBox(1.5, 22, 58, -34, 11, 0, wallMat);
     this._addBox(1.5, 22, 58, 34, 11, 0, wallMat);
-    // North Balcony Window Wall
     this._addBox(22, 22, 1.5, -23, 11, -29, wallMat);
     this._addBox(22, 22, 1.5, 23, 11, -29, wallMat);
     this._addBox(24, 5, 1.5, 0, 2.5, -29, wallMat);
     this._addBox(24, 4, 1.5, 0, 20, -29, wallMat);
 
-    // Blue Dorm Curtains flanking balcony window
+    // Blue Dorm Curtains & Giant AC
     this._addBox(5.5, 13.5, 0.4, -9.5, 11.5, -27.8, curtainMat, false);
     this._addBox(5.5, 13.5, 0.4, 9.5, 11.5, -27.8, curtainMat, false);
-
-    // Giant AC Unit above window
     this._addBox(8.5, 2.4, 2.2, 0, 18.2, -27.2, acMat, false);
 
     // Squad Photo Poster ("306 · ikun之家") on South Wall
@@ -105,50 +122,73 @@ export class GiantDormArena {
     poster.rotation.y = Math.PI;
     this.group.add(poster);
 
-    // 4 Giant Loft Beds ("上床下桌") in the 4 corners!
+    // 4 Redesigned Giant Loft Beds:
+    // - No giant blocking pillar
+    // - Hollow stairs (walkable underneath!)
+    // - Inner 2nd-floor stairs with opening cut in upper bunk deck
+    // - Open wall-side gap for shooting down from top bunk
+    // - Half-hollow railings on upper bunk
     const bedSpots = [
-      { x: -24, z: -17, side: 1 },
-      { x: -24, z: 14, side: 1 },
-      { x: 24, z: -17, side: -1 },
-      { x: 24, z: 14, side: -1 },
+      { x: -21.5, z: -17, side: 1 },
+      { x: -21.5, z: 14, side: 1 },
+      { x: 21.5, z: -17, side: -1 },
+      { x: 21.5, z: 14, side: -1 },
     ];
     for (const b of bedSpots) {
-      // Giant Desk Surface (y = 4.2m!)
-      this._addBox(12, 0.6, 13, b.x, 4.2, b.z, woodMat);
-      // Giant Wardrobe Locker beside desk
-      this._addBox(5.5, 9.2, 5.5, b.x - b.side * 3.2, 4.6, b.z - 4.2, woodMat);
-      // Desk Back Panel
-      this._addBox(0.5, 4.2, 13, b.x - b.side * 5.8, 2.1, b.z, darkWoodMat);
-      // 4 Steel Corner Posts up to Upper Bunk (y = 9.2m)
-      for (const ox of [-5.6, 5.6]) {
+      // Desk Surface (y = 4.2m), supported by 4 slim corner legs (open underneath & wall-side!)
+      this._addBox(11.5, 0.55, 13, b.x, 4.2, b.z, woodMat);
+      for (const ox of [-5.3, 5.3]) {
         for (const oz of [-6.0, 6.0]) {
-          this._addBox(0.5, 11.5, 0.5, b.x + ox, 5.75, b.z + oz, metalMat);
+          this._addBox(0.42, 4.2, 0.42, b.x + ox, 2.1, b.z + oz, metalMat);
         }
       }
-      // Upper Bunk Bed Platform (y = 9.0m) + Mattress + Guardrail
-      this._addBox(12, 0.6, 13, b.x, 9.0, b.z, metalMat);
-      this._addBox(11.2, 0.8, 12.2, b.x, 9.7, b.z, bedSheetMat);
-      this._addBox(0.3, 1.6, 10, b.x + b.side * 5.8, 10.2, b.z, metalMat);
-      // Giant Books on desk
-      this._addBox(1.8, 1.4, 2.2, b.x + b.side * 2.5, 5.2, b.z + 3.5, bedSheetMat);
 
-      // Walkable Staircase from Floor (y=0) -> Desk (y=4.2) -> Upper Bunk (y=9.0)
-      const stairX = b.x + b.side * 7.2;
-      for (let step = 0; step < 9; step++) {
-        const sh = (step + 1) * 0.48;
-        const sz = b.z + 6.5 - step * 1.1;
-        this._addBox(2.2, sh, 1.2, stairX, sh / 2, sz, metalMat);
+      // 4 slim upper posts (y = 4.2 to 10.5)
+      for (const ox of [-5.3, 5.3]) {
+        for (const oz of [-6.0, 6.0]) {
+          this._addBox(0.36, 6.4, 0.36, b.x + ox, 7.4, b.z + oz, metalMat);
+        }
       }
-      // Second flight from Desk (y=4.2) to Upper Bunk (y=9.0)
-      const stair2X = b.x + b.side * 4.5;
-      for (let step = 0; step < 9; step++) {
-        const sh = 4.2 + (step + 1) * 0.54;
-        const sz = b.z - 5.2 + step * 1.05;
-        this._addBox(1.8, sh - 4.2, 1.15, stair2X, 4.2 + (sh - 4.2) / 2, sz, woodMat);
+
+      // Upper Bunk Platform (y = 9.0m) WITH STAIR OPENING on inner side!
+      // Outer half (always full length)
+      this._addBox(6.8, 0.55, 13, b.x - b.side * 2.35, 9.0, b.z, metalMat);
+      this._addBox(6.2, 0.65, 12.2, b.x - b.side * 2.35, 9.6, b.z, bedSheetMat);
+      // Inner half: split around stair opening (z: -6.5 to +0.5 solid, +0.5 to +6.5 open for stairs!)
+      this._addBox(4.7, 0.55, 7.2, b.x + b.side * 3.4, 9.0, b.z - 2.9, metalMat);
+
+      // Half-hollow Top Guardrails (openings to shoot through!)
+      const railX = b.x + b.side * 5.55;
+      for (let rz = -5.5; rz <= 5.5; rz += 2.75) {
+        this._addBox(0.22, 1.5, 0.22, railX, 10.0, b.z + rz, metalMat);
       }
+      this._addBox(0.24, 0.22, 12.2, railX, 10.75, b.z, metalMat);
+
+      // 1st-Floor Hollow Staircase (floating treads, passable underneath!)
+      const stair1X = b.x + b.side * 7.1;
+      for (let step = 0; step < 8; step++) {
+        const sy = (step + 1) * 0.52;
+        const sz = b.z + 6.0 - step * 1.1;
+        this._addBox(2.2, 0.28, 1.15, stair1X, sy, sz, metalMat);
+      }
+
+      // 2nd-Floor Hollow Staircase on INNER side leading up through the upper deck opening!
+      const stair2X = b.x + b.side * 3.4;
+      for (let step = 0; step < 9; step++) {
+        const sy = 4.35 + (step + 1) * 0.52;
+        const sz = b.z + 5.8 - step * 0.65;
+        this._addBox(2.1, 0.26, 0.95, stair2X, sy, sz, woodMat);
+      }
+
+      // Camo-Green Sniper Rifle Easter Egg on top of each upper bunk!
+      const sPos = new THREE.Vector3(b.x - b.side * 2.2, 10.45, b.z - 2.0);
+      const sMesh = this._buildCamoSniperMesh();
+      sMesh.position.copy(sPos);
+      this.group.add(sMesh);
+      this.snipers.push({ mesh: sMesh, pos: sPos, active: true, respawnTimer: 0 });
     }
 
-    // Giant Central Dorm Table + 4 Stools (great central cover!)
+    // Giant Central Dorm Table + 4 Stools
     this._addBox(11, 0.7, 7, 0, 4.0, 0, woodMat);
     this._addBox(1.2, 4.0, 5.5, -4.2, 2.0, 0, metalMat);
     this._addBox(1.2, 4.0, 5.5, 4.2, 2.0, 0, metalMat);
@@ -156,7 +196,7 @@ export class GiantDormArena {
       this._addBox(2.4, 2.3, 2.4, sx, 1.15, sz, darkWoodMat);
     }
 
-    // Giant Water Dispenser (饮水机) on East Wall
+    // Giant Water Dispenser
     this._addBox(3.4, 6.5, 3.4, 30.5, 3.25, -1.5, acMat);
     const jug = new THREE.Mesh(
       new THREE.CylinderGeometry(1.3, 1.3, 2.8, 16),
@@ -182,14 +222,8 @@ export class GiantDormArena {
         new THREE.BoxGeometry(0.9, 0.65, 0.9),
         new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x18e060, emissiveIntensity: 0.7 })
       );
-      const cross1 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.7, 0.2),
-        new THREE.MeshBasicMaterial({ color: 0x18ff66 })
-      );
-      const cross2 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.7, 0.55),
-        new THREE.MeshBasicMaterial({ color: 0x18ff66 })
-      );
+      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.2), new THREE.MeshBasicMaterial({ color: 0x18ff66 }));
+      const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.55), new THREE.MeshBasicMaterial({ color: 0x18ff66 }));
       mk.add(box, cross1, cross2);
       const pos = this._randomOpenFloorPos();
       mk.position.copy(pos);
@@ -197,15 +231,13 @@ export class GiantDormArena {
       this.medkits.push({ mesh: mk, pos, active: true, respawnTimer: 0 });
     }
 
-    // Grenade Supply Pickups (for Limited Grenade Mode!)
+    // Grenade Supply Pickups (for Limited mode)
     const pickupCoords = [
-      new THREE.Vector3(0, 4.8, 0),       // On giant center table
+      new THREE.Vector3(0, 4.8, 0),
       new THREE.Vector3(-11, 0.6, 0),
       new THREE.Vector3(11, 0.6, 0),
       new THREE.Vector3(0, 0.6, -15),
       new THREE.Vector3(0, 0.6, 15),
-      new THREE.Vector3(-24, 5.0, -17),   // On giant desk
-      new THREE.Vector3(24, 5.0, 14),     // On giant desk
     ];
     for (const pos of pickupCoords) {
       const g = new THREE.Group();
@@ -236,13 +268,22 @@ export class GiantDormArena {
   }
 
   setPickupsVisible(visible) {
-    for (const pk of this.pickups) {
-      pk.mesh.visible = visible && pk.active;
-    }
+    for (const pk of this.pickups) pk.mesh.visible = visible && pk.active;
   }
 
   update(dt, time, pickupsEnabled) {
     if (this.fanGroup) this.fanGroup.rotation.y += dt * 2.2;
+
+    for (const sn of this.snipers) {
+      if (!sn.active) {
+        sn.respawnTimer -= dt;
+        if (sn.respawnTimer <= 0) { sn.active = true; sn.mesh.visible = true; }
+      } else {
+        sn.mesh.rotation.y += dt * 1.4;
+        sn.mesh.position.y = sn.pos.y + Math.sin(time * 2.8 + sn.pos.x) * 0.14;
+      }
+    }
+
     for (const mk of this.medkits) {
       if (!mk.active) {
         mk.respawnTimer -= dt;
@@ -257,17 +298,12 @@ export class GiantDormArena {
         mk.mesh.position.y = mk.pos.y + Math.sin(time * 3.2 + mk.pos.x) * 0.14;
       }
     }
+
     for (const pk of this.pickups) {
-      if (!pickupsEnabled) {
-        pk.mesh.visible = false;
-        continue;
-      }
+      if (!pickupsEnabled) { pk.mesh.visible = false; continue; }
       if (!pk.active) {
         pk.respawnTimer -= dt;
-        if (pk.respawnTimer <= 0) {
-          pk.active = true;
-          pk.mesh.visible = true;
-        }
+        if (pk.respawnTimer <= 0) { pk.active = true; pk.mesh.visible = true; }
       } else {
         pk.mesh.visible = true;
         pk.mesh.rotation.y += dt * 1.8;

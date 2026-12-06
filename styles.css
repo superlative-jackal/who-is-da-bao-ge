@@ -516,3 +516,54 @@ html, body {
 /* Put Swap Weapon at the very bottom-right corner */
 .touch-btns { right: 6px; bottom: 6px; gap: 7px; }
 #tbtn-swap { width: 46px; height: 46px; font-size: 11px; }
+
+/* ==================== V11: RADAR, TPS HOLD, PRONE, SPECTATOR CHAT, GUIDE, SNIPER ==================== */
+.stage-platform-btn { pointer-events: auto; padding: 8px 16px; font-size: 13px; border-color: var(--cyan); background: rgba(12,24,46,0.88); color: #fff; }
+.fmt-btn {
+  padding: 5px 9px; background: var(--panel); color: var(--muted);
+  border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.fmt-btn.active { color: #fff; border-color: var(--cyan); background: rgba(45,226,255,0.22); }
+
+.radar-row { display: flex; align-items: flex-start; gap: 6px; }
+#radar-canvas { background: rgba(8, 14, 28, 0.72); border: 1px solid var(--border); border-radius: 50%; }
+
+#tbtn-tps {
+  position: fixed; left: 28px; bottom: 160px; width: 48px; height: 48px; font-size: 11px;
+  background: rgba(45, 226, 255, 0.25); border-color: var(--cyan); z-index: 16; pointer-events: auto;
+}
+.t-btn.prone { width: 46px; height: 46px; background: rgba(255, 190, 60, 0.28); border-color: #ffbe3c; font-size: 11px; }
+.t-btn.prone.active { background: rgba(255, 190, 60, 0.7); color: #000; }
+
+#btn-pickup-sniper {
+  position: fixed; left: 50%; bottom: 26%; transform: translateX(-50%); z-index: 25;
+  padding: 8px 16px; border-radius: 10px; border: 2px solid #4dff6a;
+  background: rgba(18, 42, 22, 0.9); color: #fff; font-weight: 900; font-size: 13px;
+  pointer-events: auto; cursor: pointer; box-shadow: 0 0 16px rgba(77, 255, 106, 0.45);
+}
+
+#spectator-bar {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 25;
+  display: flex; align-items: center; gap: 10px; background: var(--panel);
+  border: 1px solid var(--cyan); padding: 6px 14px; border-radius: 10px; pointer-events: auto; font-size: 12px; font-weight: 800;
+}
+#spectator-chat {
+  position: fixed; left: 8px; bottom: 60px; width: 210px; z-index: 25;
+  background: rgba(8, 12, 24, 0.78); border: 1px solid var(--border); border-radius: 10px;
+  padding: 6px; pointer-events: auto; display: flex; flex-direction: column; gap: 4px;
+}
+#chat-messages { max-height: 110px; overflow-y: auto; font-size: 11px; display: flex; flex-direction: column; gap: 2px; }
+.chat-line { color: #eef6ff; background: rgba(255,255,255,0.06); padding: 2px 5px; border-radius: 4px; }
+.chat-input-row { display: flex; gap: 4px; }
+.chat-input-row input { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: #fff; font-size: 11px; }
+
+#controls-guide-overlay {
+  position: fixed; inset: 0; z-index: 90; background: rgba(5, 8, 18, 0.78);
+  display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer;
+}
+.guide-box {
+  background: #0d1528; border: 2px solid var(--cyan); border-radius: 16px;
+  padding: 18px 24px; max-width: 460px; width: 90vw; text-align: center;
+}
+.guide-box h3 { margin: 0 0 10px; color: var(--amber); font-size: 16px; }
+#guide-content { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; text-align: left; color: #dbe9ff; }

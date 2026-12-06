@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
   <script type="importmap">
     {
       "imports": {
@@ -82,11 +82,12 @@
 
       <div class="stage-spacer">
         <div class="stage-hint">🖱️/👆 拖动旋转查看 3D 真人角色</div>
+        <button id="btn-switch-platform" class="btn-mini stage-platform-btn">📱 手机版(点击切电脑)</button>
         <div class="squad-badge">
           <img src="./assets/textures/dorm_squad.jpg" alt="306宿舍" />
           <div>
             <div class="sq-title">306 大学四人寝战场</div>
-            <div class="sq-sub">双层床楼梯可登顶 · 东南西北四向复活带3秒无敌</div>
+            <div class="sq-sub">床顶藏有迷彩狙击枪 · 东南西北复活带3秒无敌</div>
           </div>
         </div>
       </div>
@@ -147,10 +148,23 @@
         </div>
 
         <div id="online-panel" class="setup-box hidden">
+          <div class="seg-row" style="margin-bottom:4px;">
+            <button class="fmt-btn active" data-fmt="ffa">各自为阵</button>
+            <button class="fmt-btn" data-fmt="duel">单挑+观战</button>
+            <button class="fmt-btn" data-fmt="team">团队2V2</button>
+          </div>
           <div class="room-join-row">
             <input id="room-input" type="text" maxlength="10" placeholder="输入房间号 (如 306)" />
             <button id="btn-create-room" class="btn-mini active">🏠 创建</button>
             <button id="btn-join-room" class="btn-mini">🚪 加入</button>
+          </div>
+          <div id="duel-role-row" class="seg-row hidden">
+            <button id="btn-role-fight" class="btn-mini active">⚔ 加入单挑</button>
+            <button id="btn-role-spec" class="btn-mini">👁 加入观战</button>
+          </div>
+          <div id="team-pick-row" class="seg-row hidden">
+            <button id="btn-team-red" class="btn-mini active">🔴 红队</button>
+            <button id="btn-team-blue" class="btn-mini">🔵 蓝队</button>
           </div>
           <div class="room-head">
             <span>当前房间：<strong id="room-code-label">未加入</strong> (<span id="room-count">0</span>/4人)</span>
@@ -166,8 +180,6 @@
           </button>
           <div class="audio-toggle-row">
             <label><input type="checkbox" id="chk-bgm" checked /> 配乐</label>
-            <button id="btn-switch-platform" class="btn-mini">📱/💻 切换端</button>
-            <label><input type="checkbox" id="chk-tps" /> 第三人称</label>
           </div>
         </div>
       </aside>
@@ -197,6 +209,7 @@
               <span class="w-pill active" id="wpill-1">1枪</span>
               <span class="w-pill" id="wpill-2">2雷</span>
               <span class="w-pill" id="wpill-3">3剑</span>
+              <span class="w-pill hidden" id="wpill-4">4狙</span>
             </div>
             <div class="ammo-line">
               <span id="hud-ammo-text">🔫 30</span>
@@ -211,18 +224,22 @@
       <!-- Top-Center: Compact Scoreboard -->
       <div id="scoreboard-bar"></div>
 
-      <!-- Top-Right: Compact Kills/Deaths + Icon Host Powers + Menu -->
+      <!-- Top-Right: Compact Kills/Deaths + Host Powers + Menu + Mini Radar -->
       <div class="hud-top-right">
         <div class="score-pill">
           <div><small>杀</small><strong id="hud-kills">0</strong></div>
           <div><small>死</small><strong id="hud-deaths">0</strong></div>
-          <button id="btn-ghost" class="btn-mini hidden" title="幽灵模式">👻</button>
-          <button id="btn-timestop" class="btn-mini hidden" title="全场时停">⏸</button>
-          <button id="btn-announce" class="btn-mini hidden" title="全服通告">📢</button>
-          <button id="btn-endround" class="btn-mini hidden" title="结束本局">⏹</button>
+          <button id="btn-free-cursor" class="btn-mini hidden" title="Alt解锁鼠标">🖱</button>
+          <button id="btn-ghost" class="btn-mini hidden" title="F1幽灵">👻</button>
+          <button id="btn-timestop" class="btn-mini hidden" title="F2时停">⏸</button>
+          <button id="btn-announce" class="btn-mini hidden" title="F3通告">📢</button>
+          <button id="btn-endround" class="btn-mini hidden" title="F4开局/结束">⏹</button>
           <button id="btn-hud-menu" class="btn-mini">⚙</button>
         </div>
-        <div id="skill-timer-box" class="hidden"></div>
+        <div class="radar-row">
+          <div id="skill-timer-box" class="hidden"></div>
+          <canvas id="radar-canvas" width="76" height="76"></canvas>
+        </div>
       </div>
     </div>
 
@@ -246,8 +263,33 @@
       <div id="reload-ring" class="hidden">换弹中...</div>
     </div>
 
+    <button id="btn-pickup-sniper" class="hidden">🎯 拾取迷彩狙击枪 (F)</button>
+
+    <!-- Spectator Controls & Left Chat -->
+    <div id="spectator-bar" class="hidden">
+      <button id="btn-spec-prev" class="btn-mini">◀ 上一位</button>
+      <span id="spec-target-name">观战中</span>
+      <button id="btn-spec-next" class="btn-mini">下一位 ▶</button>
+    </div>
+    <div id="spectator-chat" class="hidden">
+      <div id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input id="chat-input" type="text" maxlength="50" placeholder="发弹幕评论..." />
+        <button id="btn-chat-send" class="btn-mini active">发送</button>
+      </div>
+    </div>
+
+    <!-- First-Entry Controls Guide (Click anywhere to dismiss) -->
+    <div id="controls-guide-overlay" class="hidden">
+      <div class="guide-box">
+        <h3>🎮 操作指南（点击屏幕任意位置关闭）</h3>
+        <div id="guide-content"></div>
+      </div>
+    </div>
+
     <!-- Mobile Landscape Touch Controls -->
     <div id="touch-controls" class="hidden">
+      <button id="tbtn-tps" class="t-btn tps">👁 视角</button>
       <div id="joy-zone">
         <div id="joy-base"><div id="joy-knob"></div></div>
       </div>
@@ -257,9 +299,10 @@
         <button id="tbtn-aim" class="t-btn aim">🎯 瞄准</button>
         <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
         <button id="tbtn-skill" class="t-btn skill">✨ 技能<small id="tbtn-skill-cd"></small></button>
+        <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
         <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺<small id="tbtn-dash-cd"></small></button>
         <button id="tbtn-throw" class="t-btn throw">🔫 攻击</button>
-        <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
+        <button id="tbtn-prone" class="t-btn prone">🛌 趴下</button>
       </div>
     </div>
 
@@ -323,6 +366,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=10"></script>
+  <script type="module" src="./src/game.js?v=11"></script>
 </body>
 </html>

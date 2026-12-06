@@ -74,13 +74,21 @@ async def send_room_state(room_id):
     if not room:
         return
     players = [
-        {"id": pid, "hero": c["hero"], "name": c["name"], "isHost": pid == room["host"]}
+        {
+            "id": pid,
+            "hero": c["hero"],
+            "name": c["name"],
+            "role": c.get("role", "fighter"),
+            "team": c.get("team", "red"),
+            "isHost": pid == room["host"],
+        }
         for pid, c in room["clients"].items()
     ]
     await broadcast_room(room_id, {
         "type": "room_state",
         "roomId": room_id,
         "mode": room["mode"],
+        "format": room.get("format", "ffa"),
         "hostId": room["host"],
         "players": players,
     })
@@ -92,7 +100,7 @@ async def handle_ws(reader, writer, query_str):
     room_id = (params.get("room", ["306A"])[0] or "306A").upper()[:12]
 
     if room_id not in rooms:
-        rooms[room_id] = {"mode": "limited", "host": None, "clients": {}}
+        rooms[room_id] = {"mode": "limited", "format": "ffa", "host": None, "clients": {}}
 
     room = rooms[room_id]
     if len(room["clients"]) >= MAX_PLAYERS:
@@ -105,10 +113,18 @@ async def handle_ws(reader, writer, query_str):
     if room["host"] is None:
         room["host"] = pid
 
+    fighters = sum(1 for c in room["clients"].values() if c.get("role", "fighter") == "fighter")
+    default_role = "spectator" if (room.get("format") == "duel" and fighters >= 2) else "fighter"
+    red_cnt = sum(1 for c in room["clients"].values() if c.get("team") == "red")
+    blue_cnt = sum(1 for c in room["clients"].values() if c.get("team") == "blue")
+    default_team = "red" if red_cnt <= blue_cnt else "blue"
+
     room["clients"][pid] = {
         "writer": writer,
         "hero": "frost",
         "name": f"大爆哥#{pid}",
+        "role": default_role,
+        "team": default_team,
     }
 
     await ws_send(writer, {"type": "welcome", "playerId": pid, "roomId": room_id})
@@ -131,14 +147,25 @@ async def handle_ws(reader, writer, query_str):
                 room["clients"][pid]["hero"] = msg.get("hero", "frost")
                 if msg.get("name"):
                     room["clients"][pid]["name"] = str(msg["name"])[:16]
+                if msg.get("role") in ("fighter", "spectator"):
+                    if msg["role"] == "fighter" and room.get("format") == "duel":
+                        fighters = sum(1 for k, c in room["clients"].items() if k != pid and c.get("role") == "fighter")
+                        if fighters < 2:
+                            room["clients"][pid]["role"] = "fighter"
+                    else:
+                        room["clients"][pid]["role"] = msg["role"]
+                if msg.get("team") in ("red", "blue"):
+                    room["clients"][pid]["team"] = msg["team"]
                 await send_room_state(room_id)
             elif mtype == "set_mode" and pid == room["host"]:
                 room["mode"] = msg.get("mode", "limited")
+                if msg.get("format") in ("ffa", "duel", "team"):
+                    room["format"] = msg["format"]
                 await send_room_state(room_id)
             elif mtype == "start_match" and pid == room["host"]:
-                await broadcast_room(room_id, {"type": "match_start", "mode": room["mode"]})
+                await broadcast_room(room_id, {"type": "match_start", "mode": room["mode"], "format": room.get("format", "ffa")})
             elif mtype == "match_begin" and pid == room["host"]:
-                await broadcast_room(room_id, {"type": "match_begin", "mode": room["mode"]})
+                await broadcast_room(room_id, {"type": "match_begin", "mode": room["mode"], "format": room.get("format", "ffa")})
             elif mtype == "kick" and pid == room["host"]:
                 target_pid = msg.get("targetId")
                 if target_pid in room["clients"] and target_pid != pid:
@@ -159,7 +186,13 @@ async def handle_ws(reader, writer, query_str):
             elif mtype == "kill":
                 msg["from"] = pid
                 await broadcast_room(room_id, msg)
-            elif mtype in ("state", "throw_nade", "damage", "respawn", "leave_match", "sword_slash", "local_timestop", "decoy_spawn", "decoy_break"):
+            elif mtype == "chat":
+                await broadcast_room(room_id, {
+                    "type": "chat",
+                    "fromName": room["clients"][pid]["name"],
+                    "text": str(msg.get("text", ""))[:60],
+                })
+            elif mtype in ("state", "throw_nade", "damage", "respawn", "leave_match", "sword_slash", "local_timestop", "decoy_spawn", "decoy_break", "team_round_win"):
                 msg["from"] = pid
                 await broadcast_room(room_id, msg, exclude_pid=pid)
     except (asyncio.IncompleteReadError, ConnectionResetError):
