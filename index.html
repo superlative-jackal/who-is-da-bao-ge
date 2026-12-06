@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script type="importmap">
     {
       "imports": {
@@ -293,12 +293,19 @@
       </div>
     </div>
 
-    <!-- First-Entry Controls Guide (Auto-fades after 2s) -->
+    <!-- First-Entry Controls Guide (Auto-fades after 1s) -->
     <div id="controls-guide-overlay" class="hidden">
       <div class="guide-box">
-        <h3>🎮 操作指南（2秒后自动渐隐）</h3>
+        <h3>🎮 操作指南（1秒后自动渐隐）</h3>
         <div id="guide-content"></div>
       </div>
+    </div>
+
+    <!-- PC Right-Side Skill Cooldown Panel -->
+    <div id="pc-skill-panel" class="hidden">
+      <div class="pc-sk-item" id="pc-sk-dash"><span class="pc-sk-key">SHIFT</span><span class="pc-sk-name">冲刺</span><strong id="pc-cd-dash">就绪</strong></div>
+      <div class="pc-sk-item" id="pc-sk-hero"><span class="pc-sk-key">E</span><span class="pc-sk-name">技能</span><strong id="pc-cd-hero">就绪</strong></div>
+      <div class="pc-sk-item" id="pc-sk-fly"><span class="pc-sk-key">Z</span><span class="pc-sk-name">飞行</span><strong id="pc-cd-fly">就绪</strong></div>
     </div>
 
     <!-- Mobile Landscape Touch Controls -->
@@ -313,6 +320,7 @@
         <button id="tbtn-aim" class="t-btn aim">🎯 瞄准</button>
         <button id="tbtn-jump" class="t-btn jump">⬆ 跳</button>
         <button id="tbtn-skill" class="t-btn skill">✨ 技能<small id="tbtn-skill-cd"></small></button>
+        <button id="tbtn-fly" class="t-btn fly">🪽 飞<small id="tbtn-fly-cd"></small></button>
         <button id="tbtn-swap" class="t-btn swap">🔄 切武</button>
         <button id="tbtn-dash" class="t-btn dash">⚡ 冲刺<small id="tbtn-dash-cd"></small></button>
         <button id="tbtn-throw" class="t-btn throw">🔫 攻击</button>
@@ -389,6 +397,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=16"></script>
+  <script type="module" src="./src/game.js?v=17"></script>
 </body>
 </html>

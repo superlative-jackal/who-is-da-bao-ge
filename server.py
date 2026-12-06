@@ -90,6 +90,7 @@ async def send_room_state(room_id):
         "mode": room["mode"],
         "format": room.get("format", "ffa"),
         "hostId": room["host"],
+        "matchActive": room.get("match_active", False),
         "players": players,
     })
 
@@ -100,7 +101,7 @@ async def handle_ws(reader, writer, query_str):
     room_id = (params.get("room", ["306A"])[0] or "306A").upper()[:12]
 
     if room_id not in rooms:
-        rooms[room_id] = {"mode": "limited", "format": "ffa", "host": None, "clients": {}}
+        rooms[room_id] = {"mode": "limited", "format": "ffa", "host": None, "match_active": False, "clients": {}}
 
     room = rooms[room_id]
     if len(room["clients"]) >= MAX_PLAYERS:
@@ -163,8 +164,10 @@ async def handle_ws(reader, writer, query_str):
                     room["format"] = msg["format"]
                 await send_room_state(room_id)
             elif mtype == "start_match" and pid == room["host"]:
+                room["match_active"] = True
                 await broadcast_room(room_id, {"type": "match_start", "mode": room["mode"], "format": room.get("format", "ffa")})
             elif mtype == "match_begin" and pid == room["host"]:
+                room["match_active"] = True
                 await broadcast_room(room_id, {"type": "match_begin", "mode": room["mode"], "format": room.get("format", "ffa")})
             elif mtype == "kick" and pid == room["host"]:
                 target_pid = msg.get("targetId")
@@ -182,6 +185,7 @@ async def handle_ws(reader, writer, query_str):
             elif mtype == "announce":
                 await broadcast_room(room_id, {"type": "announce", "text": str(msg.get("text", ""))[:80], "fromName": room["clients"][pid]["name"]})
             elif mtype == "match_over":
+                room["match_active"] = False
                 await broadcast_room(room_id, {"type": "match_over", "rankings": msg.get("rankings", [])})
             elif mtype == "kill":
                 msg["from"] = pid

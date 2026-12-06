@@ -450,10 +450,10 @@ html, body {
   display: flex; flex-direction: column; gap: 2px; margin-top: 3px; pointer-events: none;
 }
 .kf-line {
-  font-size: 10px; font-weight: 700; color: #eef6ff;
-  background: rgba(8, 12, 24, 0.65); padding: 2px 7px; border-radius: 5px;
-  border-left: 2px solid var(--amber); width: fit-content;
-  transition: opacity 0.45s ease;
+  font-size: 14px; font-weight: 800; color: #eef6ff;
+  background: rgba(8, 12, 24, 0.78); padding: 5px 11px; border-radius: 6px;
+  border-left: 3px solid var(--amber); width: fit-content;
+  transition: opacity 0.45s ease; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
 }
 
 .hud-top-right { flex-direction: column; align-items: flex-end; gap: 3px; }
@@ -577,6 +577,26 @@ html, body {
 .chat-line { color: #eef6ff; background: rgba(255,255,255,0.06); padding: 2px 5px; border-radius: 4px; }
 .chat-input-row { display: flex; gap: 4px; }
 .chat-input-row input { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: #fff; font-size: 11px; }
+
+#pc-skill-panel {
+  position: fixed; right: 8px; top: 148px; z-index: 30; pointer-events: none;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.pc-sk-item {
+  display: flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 8px;
+  background: rgba(8, 14, 28, 0.82); border: 1px solid var(--border);
+  font-size: 11px; color: #dbe9ff; backdrop-filter: blur(6px); min-width: 118px; justify-content: space-between;
+}
+.pc-sk-item.on-cd { border-color: rgba(255, 255, 255, 0.14); opacity: 0.78; }
+.pc-sk-item.active-fx { border-color: #2eff9c; box-shadow: 0 0 10px rgba(46,255,156,0.35); }
+.pc-sk-key {
+  font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
+  background: rgba(45, 226, 255, 0.18); color: var(--cyan); border: 1px solid rgba(45, 226, 255, 0.4);
+}
+.pc-sk-item strong { font-size: 12px; color: #2eff9c; }
+.pc-sk-item.on-cd strong { color: #ffbe3c; }
+.pc-sk-item.active-fx strong { color: #2de2ff; }
+.t-btn.fly { width: 46px; height: 46px; background: rgba(45, 226, 255, 0.28); border-color: var(--cyan); font-size: 11px; }
 
 #controls-guide-overlay {
   position: fixed; inset: 0; z-index: 90; background: rgba(5, 8, 18, 0.56);

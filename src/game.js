@@ -112,6 +112,7 @@ class DaBaoGeGame {
     this.ws = null;
     this.myPid = null;
     this.isHost = false;
+    this.roomMatchActive = false;
     this.roomId = this._getInitialRoomCode();
     this.netSyncTimer = 0;
 
@@ -522,7 +523,7 @@ class DaBaoGeGame {
 
     $('btn-deploy').addEventListener('click', () => {
       if (this.playType === 'online') {
-        this.startMatch(false);
+        this.startMatch(this.roomMatchActive);
       } else {
         this.startMatch(true);
       }
@@ -750,6 +751,7 @@ class DaBaoGeGame {
       if (e.code === kb.jump) this._tryJump();
       if (e.code === kb.dash) this._tryDash();
       if (e.code === kb.skill) this._tryHeroSkill();
+      if (e.code === 'KeyZ') this._tryFly();
       if (e.code === kb.prone) this._toggleProne();
       if (e.code === kb.reload) {
         if (!this._tryPickupSniper()) this._startReload();
@@ -876,6 +878,7 @@ class DaBaoGeGame {
     $('tbtn-descend').addEventListener('touchend', () => { this.keys['KeyC'] = false; });
     $('tbtn-dash').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryDash(); });
     $('tbtn-skill').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryHeroSkill(); });
+    $('tbtn-fly').addEventListener('touchstart', (e) => { e.preventDefault(); if (!this._isPlayerFrozen()) this._tryFly(); });
 
     const tThrow = $('tbtn-throw');
     let throwTouchId = null;
@@ -909,7 +912,7 @@ class DaBaoGeGame {
 
   _initLayoutEditor() {
     const ids = [
-      'joy-zone', 'tbtn-tps', 'tbtn-descend', 'tbtn-aim', 'tbtn-jump', 'tbtn-skill', 'tbtn-swap', 'tbtn-dash', 'tbtn-throw', 'tbtn-prone',
+      'joy-zone', 'tbtn-tps', 'tbtn-descend', 'tbtn-aim', 'tbtn-jump', 'tbtn-skill', 'tbtn-fly', 'tbtn-swap', 'tbtn-dash', 'tbtn-throw', 'tbtn-prone',
       'hud-top-left-stack', 'scoreboard-bar', 'hud-top-right',
     ];
     let selectedEl = null;
@@ -1095,6 +1098,7 @@ class DaBaoGeGame {
         this._setPlayType('ai');
       } else if (msg.type === 'room_state') {
         this.isHost = msg.hostId === this.myPid;
+        this.roomMatchActive = !!msg.matchActive;
         this.modeId = msg.mode;
         this.format = msg.format || 'ffa';
         document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === this.modeId));
@@ -1163,9 +1167,9 @@ class DaBaoGeGame {
         $('timestop-banner').classList.toggle('hidden', !this.timeStopped);
         if ($('btn-timestop')) $('btn-timestop').textContent = this.timeStopped ? '▶ 解停' : '⏸ 时停';
       } else if (msg.type === 'local_timestop') {
-        if (this.player && this.player.pos.distanceTo(new THREE.Vector3(msg.x, msg.y, msg.z)) <= 18) {
-          this.localFreezeTimer = 3.0;
-          this._announce('局部时停！', '你被 FROST-01 冻结 3 秒！', '#2de2ff');
+        if (this.player && this.player.pos.distanceTo(new THREE.Vector3(msg.x, msg.y, msg.z)) <= 11) {
+          this.localFreezeTimer = 5.0;
+          this._announce('局部时停！', '你被 FROST-01 冻结 5 秒！', '#2de2ff');
         }
       } else if (msg.type === 'decoy_spawn') {
         const dGroup = this.heroModels[msg.hero]?.clone() || new THREE.Group();
@@ -1189,12 +1193,20 @@ class DaBaoGeGame {
           if (!rp.inMatch) { rp.inMatch = true; this.scene.add(rp.group); }
           rp.group.position.set(msg.x, msg.y, msg.z);
           rp.group.rotation.y = (msg.bodyYaw ?? msg.yaw) + Math.PI;
+          const wasDead = !!rp.dead;
           rp.dead = !!msg.dead;
-          rp.group.rotation.x = rp.dead ? -Math.PI / 2 : msg.prone ? -1.35 : 0;
-          rp.group.visible = !msg.invis;
+          if (rp.dead && !wasDead) {
+            this._spawnDeathBurst(rp.group.position, this.format === 'team' ? (rp.team === 'blue' ? 0x2de2ff : 0xff2e88) : rp.hero.colorInt);
+          }
+          rp.group.rotation.x = msg.prone && !rp.dead ? -1.35 : 0;
+          rp.group.visible = !msg.invis && !rp.dead;
           const sb = rp.group.getObjectByName('ShieldBubble');
           if (sb) sb.visible = !!msg.shielded;
           this._updateHandWeapon(rp.group, msg.slot || 1);
+          if (typeof msg.hp === 'number' && msg.hp < rp.hp && !rp.dead) {
+            rp.hitFlashTimer = 0.25;
+            this._setHitFlash(rp.group, true);
+          }
           rp.hp = msg.hp;
           rp.kills = msg.kills ?? rp.kills;
           rp.deaths = msg.deaths ?? rp.deaths;
@@ -1207,8 +1219,12 @@ class DaBaoGeGame {
         this._damagePlayer(msg.amount, msg.from);
       } else if (msg.type === 'kill') {
         if (this.matchActive) {
-          const kName = msg.killer === this.myPid ? this.playerName : (this.remotePlayers.get(msg.killer)?.name || '玩家');
-          const vName = msg.victim === this.myPid ? this.playerName : (this.remotePlayers.get(msg.victim)?.name || '玩家');
+          const killerRp = this.remotePlayers.get(msg.killer);
+          const victimRp = this.remotePlayers.get(msg.victim);
+          if (killerRp && msg.killer !== this.myPid) killerRp.kills++;
+          if (victimRp && msg.victim !== this.myPid) victimRp.deaths++;
+          const kName = msg.killer === this.myPid ? this.playerName : (killerRp?.name || '玩家');
+          const vName = msg.victim === this.myPid ? this.playerName : (victimRp?.name || '玩家');
           this._addKillFeed(kName, vName);
           if (msg.killer === this.myPid && this.player) {
             this.player.kills++;
@@ -1248,6 +1264,56 @@ class DaBaoGeGame {
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj));
   }
 
+  _cloneHeroModel(heroId, team = null) {
+    const group = this.heroModels[heroId].clone();
+    group.traverse((o) => {
+      if (o.isMesh && o.material) {
+        o.material = o.material.clone();
+        if (o.material.color) o.userData.origColor = o.material.color.getHex();
+        if (o.material.emissive) o.userData.origEmissive = o.material.emissive.getHex();
+      }
+    });
+    if (this.format === 'team' && (team === 'red' || team === 'blue')) {
+      const tCol = team === 'blue' ? 0x2de2ff : 0xff2e88;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.08, 8, 24),
+        new THREE.MeshBasicMaterial({ color: tCol })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.08;
+      ring.name = 'TeamRing';
+      group.add(ring);
+      const badge = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 10, 8),
+        new THREE.MeshBasicMaterial({ color: tCol })
+      );
+      badge.position.set(0, 2.25, 0);
+      group.add(badge);
+    }
+    return group;
+  }
+
+  _setHitFlash(group, active) {
+    if (!group) return;
+    group.traverse((o) => {
+      if (o.isMesh && o.material && o.name !== 'ShieldBubble' && o.name !== 'TeamRing' && o.name !== 'GoldAura') {
+        if (o.material.color) {
+          o.material.color.setHex(active ? 0xff2222 : (o.userData.origColor ?? 0xffffff));
+        }
+        if (o.material.emissive) {
+          o.material.emissive.setHex(active ? 0xff1111 : (o.userData.origEmissive ?? 0x000000));
+        }
+      }
+    });
+  }
+
+  _spawnDeathBurst(pos, colorInt = 0xff2e55) {
+    const c = pos.clone().add(new THREE.Vector3(0, 1.0, 0));
+    this.effects.spawnBurst(c, colorInt, 28, 12);
+    this.effects.spawnBurst(c, 0xffffff, 14, 9);
+    this.effects.addShockwave(pos, colorInt, 4.5, 0.38);
+  }
+
   _syncRemoteRoster(players) {
     const ids = new Set(players.map((p) => p.id));
     for (const [pid, rp] of this.remotePlayers.entries()) {
@@ -1257,24 +1323,26 @@ class DaBaoGeGame {
       if (pl.id === this.myPid) continue;
       const h = HEROES.find((x) => x.id === pl.hero) || HEROES[0];
       const existing = this.remotePlayers.get(pl.id);
+      const teamColorHex = this.format === 'team' ? (pl.team === 'blue' ? '#2de2ff' : '#ff2e88') : h.colorHex;
       if (!existing) {
-        const group = this.heroModels[h.id].clone();
-        group.add(this._makeNameSprite(pl.name, h.colorHex));
+        const group = this._cloneHeroModel(h.id, pl.team);
+        group.add(this._makeNameSprite(pl.name, teamColorHex));
         if (this.state === 'playing' && pl.role !== 'spectator') this.scene.add(group);
         this.remotePlayers.set(pl.id, {
           id: pl.id, hero: h, name: pl.name, role: pl.role || 'fighter', team: pl.team || 'red', group,
-          hp: GAME_MODES[this.modeId].maxHp, kills: 0, deaths: 0,
+          hp: GAME_MODES[this.modeId].maxHp, kills: 0, deaths: 0, hitFlashTimer: 0,
           inMatch: this.state === 'playing' && pl.role !== 'spectator',
         });
       } else {
+        const teamChanged = existing.team !== (pl.team || 'red');
         existing.role = pl.role || 'fighter';
         existing.team = pl.team || 'red';
-        if (existing.hero.id !== h.id || existing.name !== pl.name) {
+        if (existing.hero.id !== h.id || existing.name !== pl.name || teamChanged) {
           const prevPos = existing.group.position.clone();
           const prevRot = existing.group.rotation.y;
           this.scene.remove(existing.group);
-          const newGroup = this.heroModels[h.id].clone();
-          newGroup.add(this._makeNameSprite(pl.name, h.colorHex));
+          const newGroup = this._cloneHeroModel(h.id, existing.team);
+          newGroup.add(this._makeNameSprite(pl.name, teamColorHex));
           newGroup.position.copy(prevPos);
           newGroup.rotation.y = prevRot;
           existing.hero = h;
@@ -1433,20 +1501,21 @@ class DaBaoGeGame {
     $('btn-ghost').classList.remove('active');
     $('btn-timestop').textContent = '⏸';
 
-    // Show First-Entry Controls Guide (auto-fades after 2s, never blocks input!)
+    // Show First-Entry Controls Guide (auto-fades after 1s, never blocks input!)
     const gc = $('guide-content');
     if (this.touchEnabled) {
-      gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span><span><b>点击小地图</b> 放大战术地图</span>';
+      gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🪽 飞</b> 飞行10s(20s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span>';
     } else {
       const kb = this.keybinds;
-      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称观察</span><span><b>左键 / 右键</b> 攻击 / 点按或长按瞄准</span><span><b>Tab / T</b> 解锁鼠标 / 放大地图</span>`;
+      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>Z</b> 飞行10s(20s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称</span><span><b>Tab / T</b> 解锁鼠标 / 地图</span>`;
     }
     const guideEl = $('controls-guide-overlay');
     clearTimeout(this._guideFadeTimer);
     clearTimeout(this._guideHideTimer);
     guideEl.classList.remove('hidden', 'fading');
-    this._guideFadeTimer = setTimeout(() => guideEl.classList.add('fading'), 2000);
-    this._guideHideTimer = setTimeout(() => guideEl.classList.add('hidden'), 2600);
+    this._guideFadeTimer = setTimeout(() => guideEl.classList.add('fading'), 1000);
+    this._guideHideTimer = setTimeout(() => guideEl.classList.add('hidden'), 1500);
+    $('pc-skill-panel').classList.toggle('hidden', this.touchEnabled || this.myRole === 'spectator');
 
     this.effects.clear();
     for (const g of this.grenades) this.scene.remove(g.mesh);
@@ -1470,8 +1539,8 @@ class DaBaoGeGame {
 
     const sp = this._getMySpawnPoint();
 
-    const tpsModel = this.heroModels[hero.id].clone();
-    tpsModel.add(this._makeNameSprite(this.playerName, hero.colorHex));
+    const tpsModel = this._cloneHeroModel(hero.id, this.playType === 'online' ? this.myTeam : null);
+    tpsModel.add(this._makeNameSprite(this.playerName, this.format === 'team' ? (this.myTeam === 'blue' ? '#2de2ff' : '#ff2e88') : hero.colorHex));
     if (this.myRole !== 'spectator') this.scene.add(tpsModel);
 
     this.player = {
@@ -1516,6 +1585,8 @@ class DaBaoGeGame {
       dashTimer: 0,
       dashDir: new THREE.Vector3(),
       skillCd: 0,
+      flyCd: 0,
+      flyTimer: 0,
       kills: 0,
       deaths: 0,
       tpsModel,
@@ -1608,7 +1679,7 @@ class DaBaoGeGame {
   }
 
   _spawnAI(aiHero, mode) {
-    const group = this.heroModels[aiHero.id].clone();
+    const group = this._cloneHeroModel(aiHero.id);
     group.add(this._makeNameSprite(`${aiHero.shortName}[AI]`, aiHero.colorHex));
     group.position.copy(this.arena.spawnPoints[2]); // Opposite West spawn
     this.scene.add(group);
@@ -1684,6 +1755,7 @@ class DaBaoGeGame {
     this.mapExpanded = false;
     $('tactical-map-overlay').classList.add('hidden');
     $('controls-guide-overlay').classList.add('hidden');
+    $('pc-skill-panel').classList.add('hidden');
     $('btn-pickup-sniper').classList.add('hidden');
     $('pause-modal').classList.add('hidden');
     $('gameover-modal').classList.add('hidden');
@@ -1717,6 +1789,15 @@ class DaBaoGeGame {
     this.effects.spawnBurst(p.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), p.hero.colorInt, 14, 8);
   }
 
+  _tryFly() {
+    const p = this.player;
+    if (!p || p.flyCd > 0 || p.flyTimer > 0) return;
+    p.flyCd = 20.0;
+    p.flyTimer = 10.0;
+    this.audio.playSkill('normal');
+    this._announce('🪽 飞行启动！', '10 秒短暂飞行（Space上升 / C或⬇下降）', '#2de2ff');
+  }
+
   _tryHeroSkill() {
     const p = this.player;
     if (!p || p.skillCd > 0) return;
@@ -1725,21 +1806,21 @@ class DaBaoGeGame {
     this.audio.playSkill('ult');
 
     if (id === 'frost') {
-      // 3s local time-stop within 18m (~1/4 dorm)
-      p.frostSkillTimer = 3.0;
-      this.effects.addShockwave(p.pos, 0x2de2ff, 18, 0.65);
-      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 18) {
-        this.ai.freezeTimer = 3.0;
+      // 5s local time-stop within 11m (~1/8 dorm)
+      p.frostSkillTimer = 5.0;
+      this.effects.addShockwave(p.pos, 0x2de2ff, 11, 0.65);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 11) {
+        this.ai.freezeTimer = 5.0;
       }
       if (this.playType === 'online') {
         this._wsSend({ type: 'local_timestop', x: p.pos.x, y: p.pos.y, z: p.pos.z });
       }
-      this._announce('局部时停！', '18米内敌人被冻结 3 秒！', '#2de2ff');
+      this._announce('局部时停！', '11米内敌人被冻结 5 秒！', '#2de2ff');
     } else if (id === 'bastion') {
-      // 10s invisibility (30% damage reduction) + fragile decoy
-      p.invisTimer = 10.0;
+      // 5s invisibility (revealed on taking damage) + fragile decoy
+      p.invisTimer = 5.0;
       const decoyId = Math.random().toString(36).slice(2);
-      const dGroup = this.heroModels[id].clone();
+      const dGroup = this._cloneHeroModel(id);
       dGroup.position.copy(p.pos);
       dGroup.rotation.y = p.yaw + Math.PI;
       this.scene.add(dGroup);
@@ -1747,12 +1828,21 @@ class DaBaoGeGame {
       if (this.playType === 'online') {
         this._wsSend({ type: 'decoy_spawn', decoyId, hero: id, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw });
       }
-      this._announce('光学隐身 + 假替身！', '隐身10秒(带30%减伤)，替身一击即碎！', '#ff9a2e');
+      this._announce('光学隐身 + 假替身！', '隐身5秒（受击立即现身），替身一击即碎！', '#ff9a2e');
     } else if (id === 'shadow') {
-      // 10s dual wield 2x firepower
-      p.dualTimer = 10.0;
-      this._applyViewMode();
-      this._announce('双持两倍火力！', '10 秒内左右手双持狂暴输出！', '#ff2e88');
+      // Throw 20 grenades in all directions that explode immediately, no self-damage!
+      const origin = p.pos.clone().add(new THREE.Vector3(0, 1.35, 0));
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2;
+        const speed = 13 + (i % 2) * 5;
+        const vel = new THREE.Vector3(Math.cos(ang) * speed, 3.8 + (i % 3) * 1.4, Math.sin(ang) * speed);
+        const start = origin.clone().add(new THREE.Vector3(Math.cos(ang) * 0.6, 0, Math.sin(ang) * 0.6));
+        this._spawnGrenade(start, vel, 'me', 0xff2e88, 0.18, true);
+        if (this.playType === 'online') {
+          this._wsSend({ type: 'throw_nade', x: start.x, y: start.y, z: start.z, vx: vel.x, vy: vel.y, vz: vel.z, color: 0xff2e88 });
+        }
+      }
+      this._announce('💣 爆裂雷阵！', '朝四面八方扔出 20 颗手雷（自身免疫）！', '#ff2e88');
     } else if (id === 'volt') {
       // 5s damage-immune shield
       p.shieldTimer = 5.0;
@@ -1864,6 +1954,8 @@ class DaBaoGeGame {
       const hitPt = rayHitsTarget(rp.group.position, rp.isProne);
       if (hitPt) {
         this._wsSend({ type: 'damage', target: pid, amount: dmg });
+        rp.hitFlashTimer = 0.25;
+        this._setHitFlash(rp.group, true);
         this._flashHitmarker();
         this.effects.spawnFloatingDamage(hitPt, dmg, isSniper || this.isAiming, this.camera);
         endPt = hitPt;
@@ -1911,8 +2003,12 @@ class DaBaoGeGame {
       this._damageAI(dmg);
     }
     for (const [pid, rp] of this.remotePlayers.entries()) {
-      if (rp.inMatch && canHitPos(rp.group.position)) {
+      if (!rp.inMatch) continue;
+      if (this.format === 'team' && rp.team === this.myTeam) continue;
+      if (canHitPos(rp.group.position)) {
         this._wsSend({ type: 'damage', target: pid, amount: dmg });
+        rp.hitFlashTimer = 0.25;
+        this._setHitFlash(rp.group, true);
         this._flashHitmarker();
         this.effects.spawnFloatingDamage(rp.group.position.clone().add(new THREE.Vector3(0, 1.6, 0)), dmg, true, this.camera);
       }
@@ -1940,7 +2036,7 @@ class DaBaoGeGame {
     }
   }
 
-  _spawnGrenade(pos, vel, owner, colorInt = 0x8aa856) {
+  _spawnGrenade(pos, vel, owner, colorInt = 0x8aa856, life = 0.72, noSelfDamage = false) {
     // Olive-green body + hero-colored glowing ring
     const g = new THREE.Group();
     const body = new THREE.Mesh(
@@ -1955,7 +2051,7 @@ class DaBaoGeGame {
     g.add(body, ring);
     g.position.copy(pos);
     this.scene.add(g);
-    this.grenades.push({ mesh: g, vel, life: 0.72, bounces: 0, owner, colorInt });
+    this.grenades.push({ mesh: g, vel, life, bounces: 0, owner, colorInt, noSelfDamage });
   }
 
   _isBlockedByWall(fromPos, toPos) {
@@ -1980,30 +2076,35 @@ class DaBaoGeGame {
       if (this.ai && !this._isBlockedByWall(pos, this.ai.group.position.clone().add(new THREE.Vector3(0, 1, 0)))) {
         const d = this.ai.group.position.distanceTo(pos);
         if (d < mode.nadeRadius) {
-          const dmg = mode.nadeDamage * Math.max(0.15, 1 - d / mode.nadeRadius);
+          const dmg = d < 2.5 ? mode.nadeDamage : mode.nadeDamage * Math.max(0.2, 1 - d / mode.nadeRadius);
           this._damageAI(dmg);
         }
       }
       for (const [pid, rp] of this.remotePlayers.entries()) {
         if (!rp.inMatch) continue;
+        if (this.format === 'team' && rp.team === this.myTeam) continue;
         if (this._isBlockedByWall(pos, rp.group.position.clone().add(new THREE.Vector3(0, 1, 0)))) continue;
         const d = rp.group.position.distanceTo(pos);
         if (d < mode.nadeRadius) {
-          const dmg = mode.nadeDamage * Math.max(0.15, 1 - d / mode.nadeRadius);
+          const dmg = d < 2.5 ? mode.nadeDamage : mode.nadeDamage * Math.max(0.2, 1 - d / mode.nadeRadius);
           this._wsSend({ type: 'damage', target: pid, amount: dmg });
+          rp.hitFlashTimer = 0.25;
+          this._setHitFlash(rp.group, true);
           this._flashHitmarker();
           this.effects.spawnFloatingDamage(rp.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), dmg, false, this.camera);
         }
       }
     }
 
-    const pCenter = this.player.pos.clone().add(new THREE.Vector3(0, 1, 0));
-    if (!this._isBlockedByWall(pos, pCenter)) {
-      const dp = this.player.pos.distanceTo(pos);
-      if (dp < mode.nadeRadius) {
-        const mult = g.owner === 'me' ? 0.35 : 1.0;
-        const dmg = mode.nadeDamage * mult * Math.max(0.15, 1 - dp / mode.nadeRadius);
-        this._damagePlayer(dmg, g.owner);
+    if (!(g.noSelfDamage && g.owner === 'me')) {
+      const pCenter = this.player.pos.clone().add(new THREE.Vector3(0, 1, 0));
+      if (!this._isBlockedByWall(pos, pCenter)) {
+        const dp = this.player.pos.distanceTo(pos);
+        if (dp < mode.nadeRadius) {
+          const mult = g.owner === 'me' ? 0.35 : 1.0;
+          const base = dp < 2.5 ? mode.nadeDamage : mode.nadeDamage * Math.max(0.2, 1 - dp / mode.nadeRadius);
+          this._damagePlayer(base * mult, g.owner);
+        }
       }
     }
   }
@@ -2039,7 +2140,8 @@ class DaBaoGeGame {
         ]);
       } else {
         this.ai.downTimer = 2.2;
-        this.ai.group.rotation.x = -Math.PI / 2;
+        this.ai.group.visible = false;
+        this._spawnDeathBurst(this.ai.group.position, this.ai.hero.colorInt);
       }
     }
   }
@@ -2047,7 +2149,10 @@ class DaBaoGeGame {
   _damagePlayer(dmg, attacker) {
     const p = this.player;
     if (this.state !== 'playing' || p.invulnTimer > 0 || p.shieldTimer > 0 || p.ghostMode || p.respawnTimer > 0 || this.ceremonyActive) return;
-    if (p.invisTimer > 0) dmg *= 0.7;
+    if (p.invisTimer > 0) {
+      p.invisTimer = 0;
+      this._announce('隐身被击破！', '受到攻击立即现身！', '#ff9a2e');
+    }
     p.regenDelay = 5.0;
     p.hitFlashTimer = 0.25;
     p.hp = Math.max(0, p.hp - dmg);
@@ -2074,7 +2179,9 @@ class DaBaoGeGame {
           return;
         }
       }
-      // 5-second knockdown + killcam spectator before respawning!
+      // 5-second death burst + killcam spectator before respawning!
+      this._spawnDeathBurst(p.pos, this.format === 'team' ? (this.myTeam === 'blue' ? 0x2de2ff : 0xff2e88) : p.hero.colorInt);
+      p.tpsModel.visible = false;
       p.respawnTimer = 5.0;
       p.killerId = attacker;
       this.isAiming = false;
@@ -2231,6 +2338,9 @@ class DaBaoGeGame {
 
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
     if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
+    if (p.flyCd > 0) p.flyCd = Math.max(0, p.flyCd - dt);
+    if (p.flyTimer > 0) p.flyTimer = Math.max(0, p.flyTimer - dt);
+    if ($('tbtn-descend')) $('tbtn-descend').classList.toggle('hidden', !(p.ghostMode || p.flyTimer > 0));
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.throwCd > 0) p.throwCd = Math.max(0, p.throwCd - dt);
     if (p.swordCd > 0) p.swordCd = Math.max(0, p.swordCd - dt);
@@ -2295,6 +2405,23 @@ class DaBaoGeGame {
       p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
       p.pos.addScaledVector(p.vel, dt);
       p.pos.y = Math.max(0.2, Math.min(20, p.pos.y));
+    } else if (p.flyTimer > 0) {
+      // 10s Flight skill (with wall/floor collisions)
+      let vy = 0;
+      if (this.keys['Space']) vy += 9.5;
+      if (this.keys['KeyC'] || this.keys['ControlLeft']) vy -= 9.5;
+      p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
+      const nx = p.pos.x + p.vel.x * dt;
+      if (!this._collidesAt(nx, p.pos.y, p.pos.z)) p.pos.x = nx; else p.vel.x = 0;
+      const nz = p.pos.z + p.vel.z * dt;
+      if (!this._collidesAt(p.pos.x, p.pos.y, nz)) p.pos.z = nz; else p.vel.z = 0;
+      const ny = p.pos.y + p.vel.y * dt;
+      const fy = this._getFloorHeightAt(p.pos.x, ny, p.pos.z);
+      p.pos.y = Math.max(fy, Math.min(19.5, ny));
+      p.onGround = p.pos.y <= fy + 0.02;
+      p.jumpsLeft = 2;
+      p.pos.x = Math.max(-32, Math.min(32, p.pos.x));
+      p.pos.z = Math.max(-27, Math.min(27, p.pos.z));
     } else {
       p.vel.y -= 24.5 * dt;
       const nx = p.pos.x + p.vel.x * dt;
@@ -2425,11 +2552,12 @@ class DaBaoGeGame {
     if (!ai) return;
     if (ai.downTimer > 0) {
       ai.downTimer -= dt;
-      ai.group.rotation.x = -Math.PI / 2;
+      ai.group.visible = false;
       if (ai.downTimer <= 0) {
         ai.hp = ai.maxHp;
         ai.invulnTimer = 3.0;
         ai.group.rotation.x = 0;
+        ai.group.visible = true;
         ai.group.position.copy(this.arena.spawnPoints[Math.floor(Math.random() * 4)]);
       }
       return;
@@ -2586,6 +2714,28 @@ class DaBaoGeGame {
 
     if ($('tbtn-dash-cd')) $('tbtn-dash-cd').textContent = p.dashCd > 0 ? `${Math.ceil(p.dashCd)}s` : '';
     if ($('tbtn-skill-cd')) $('tbtn-skill-cd').textContent = p.skillCd > 0 ? `${Math.ceil(p.skillCd)}s` : '';
+    if ($('tbtn-fly-cd')) $('tbtn-fly-cd').textContent = p.flyTimer > 0 ? `${p.flyTimer.toFixed(1)}s` : p.flyCd > 0 ? `${Math.ceil(p.flyCd)}s` : '';
+
+    if (!this.touchEnabled && $('pc-skill-panel')) {
+      const updSk = (boxId, valId, cd, activeTime = 0) => {
+        const box = $(boxId), val = $(valId);
+        if (!box || !val) return;
+        box.classList.remove('on-cd', 'active-fx');
+        if (activeTime > 0) {
+          box.classList.add('active-fx');
+          val.textContent = `${activeTime.toFixed(1)}s`;
+        } else if (cd > 0) {
+          box.classList.add('on-cd');
+          val.textContent = `${Math.ceil(cd)}s`;
+        } else {
+          val.textContent = '就绪';
+        }
+      };
+      const activeHeroTime = Math.max(p.frostSkillTimer, p.invisTimer, p.shieldTimer);
+      updSk('pc-sk-dash', 'pc-cd-dash', p.dashCd);
+      updSk('pc-sk-hero', 'pc-cd-hero', p.skillCd, activeHeroTime);
+      updSk('pc-sk-fly', 'pc-cd-fly', p.flyCd, p.flyTimer);
+    }
 
     // Skill / Controlled Countdown in Top-Right
     const stb = $('skill-timer-box');
@@ -3020,11 +3170,9 @@ class DaBaoGeGame {
         }
         this._updateGrenades(dt);
       } else if (p.respawnTimer > 0) {
-        // 5-second knockdown + killcam spectator watching killer!
+        // 5-second death burst + killcam spectator watching killer!
         p.respawnTimer -= dt;
-        p.tpsModel.visible = true;
-        p.tpsModel.position.copy(p.pos);
-        p.tpsModel.rotation.x = -Math.PI / 2;
+        p.tpsModel.visible = false;
         const killerObj = p.killerId === 'ai' ? this.ai?.group : this.remotePlayers.get(p.killerId)?.group;
         if (killerObj) this._updateSpectatorCamera(killerObj.position, dt);
         if (this.playType === 'online') {
@@ -3044,13 +3192,10 @@ class DaBaoGeGame {
           p.invulnTimer = 3.0; p.isProne = false;
           p.reloading = false; p.reloadTimer = 0; p.fireCd = 0;
           $('reload-ring').classList.add('hidden');
-          if (!p.hasSniper || p.sniperAmmo <= 0) {
-            p.hasSniper = false; p.sniperAmmo = 0;
-            $('wpill-4').classList.add('hidden');
-            if (p.slot === 4) p.slot = 1;
-          } else {
-            $('wpill-4').classList.remove('hidden');
-          }
+          // Lose sniper on respawn — must pick up again!
+          p.hasSniper = false; p.sniperAmmo = 0;
+          $('wpill-4').classList.add('hidden');
+          if (p.slot === 4) p.slot = mode.swordOnly ? 3 : 1;
           p.pos.copy(this._getMySpawnPoint());
           p.tpsModel.rotation.x = 0;
           this._switchSlot(p.slot);
@@ -3067,10 +3212,16 @@ class DaBaoGeGame {
         }
       }
 
-      // Hit red flash feedback on AI
+      // Hit red flash feedback on AI & remote players
       if (this.ai && this.ai.hitFlashTimer > 0) {
         this.ai.hitFlashTimer = Math.max(0, this.ai.hitFlashTimer - dt);
-        this.ai.group.traverse((o) => { if (o.isMesh && o.material?.color) o.material.color.setHex(this.ai.hitFlashTimer > 0 ? 0xff3333 : 0xffffff); });
+        this._setHitFlash(this.ai.group, this.ai.hitFlashTimer > 0);
+      }
+      for (const rp of this.remotePlayers.values()) {
+        if (rp.hitFlashTimer > 0) {
+          rp.hitFlashTimer = Math.max(0, rp.hitFlashTimer - dt);
+          this._setHitFlash(rp.group, rp.hitFlashTimer > 0);
+        }
       }
 
       this._updateGrenadePreview();
