@@ -148,7 +148,7 @@ html, body {
 .match-wave { font-size: 16px; font-weight: 900; }
 .match-sub { font-size: 11px; color: var(--muted); }
 
-#scoreboard-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#scoreboard-bar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; flex: 1; min-width: 0; }
 .sb-chip {
   display: flex; align-items: center; gap: 6px; background: var(--panel);
   border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; padding: 5px 9px; font-size: 12px;
@@ -157,8 +157,8 @@ html, body {
 .sb-chip .sb-hp { width: 54px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; margin-top: 2px; }
 .sb-chip .sb-hp > div { height: 100%; background: var(--emerald); }
 
-.hud-top-right { display: flex; gap: 8px; align-items: flex-start; pointer-events: auto; }
-.score-pill { display: flex; gap: 10px; align-items: center; }
+.hud-top-right { display: flex; gap: 6px; align-items: flex-end; flex-direction: column; flex-shrink: 0; pointer-events: auto; max-width: 54vw; }
+.score-pill { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .score-pill small { display: block; font-size: 9px; color: var(--muted); }
 .score-pill strong { font-size: 15px; }
 .radar-wrap { padding: 4px; }
@@ -526,7 +526,28 @@ html, body {
 .fmt-btn.active { color: #fff; border-color: var(--cyan); background: rgba(45,226,255,0.22); }
 
 .radar-row { display: flex; align-items: flex-start; gap: 6px; }
-#radar-canvas { background: rgba(8, 14, 28, 0.72); border: 1px solid var(--border); border-radius: 50%; }
+.radar-box { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; pointer-events: auto; }
+.radar-hint { font-size: 9px; font-weight: 800; color: var(--cyan); background: rgba(8, 14, 28, 0.78); padding: 1px 5px; border-radius: 4px; margin-top: -6px; border: 1px solid rgba(45,226,255,0.35); }
+#radar-canvas { background: rgba(8, 14, 28, 0.78); border: 1px solid var(--border); border-radius: 50%; cursor: pointer; }
+
+#tactical-map-overlay {
+  position: fixed; inset: 0; z-index: 85; background: rgba(4, 8, 18, 0.68);
+  display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer;
+}
+.tactical-map-card {
+  background: rgba(10, 16, 32, 0.95); border: 2px solid var(--cyan); border-radius: 14px;
+  padding: 10px 14px; box-shadow: 0 0 32px rgba(45, 226, 255, 0.25);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 92vw; max-height: 90vh;
+}
+.tactical-map-header {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: 13px; font-weight: 800; color: var(--cyan);
+}
+.tactical-map-header small { color: var(--muted); font-size: 11px; }
+#tactical-map-canvas {
+  max-width: 86vw; max-height: 76vh; width: auto; height: auto;
+  border-radius: 8px; border: 1px solid rgba(45,226,255,0.3); background: #070d1b;
+}
 
 #tbtn-tps {
   position: fixed; left: 28px; bottom: 160px; width: 48px; height: 48px; font-size: 11px;
@@ -558,9 +579,11 @@ html, body {
 .chat-input-row input { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: #fff; font-size: 11px; }
 
 #controls-guide-overlay {
-  position: fixed; inset: 0; z-index: 90; background: rgba(5, 8, 18, 0.78);
-  display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer;
+  position: fixed; inset: 0; z-index: 90; background: rgba(5, 8, 18, 0.56);
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  opacity: 1; transition: opacity 0.6s ease;
 }
+#controls-guide-overlay.fading { opacity: 0; }
 .guide-box {
   background: #0d1528; border: 2px solid var(--cyan); border-radius: 16px;
   padding: 18px 24px; max-width: 460px; width: 90vw; text-align: center;

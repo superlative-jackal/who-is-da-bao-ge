@@ -97,6 +97,10 @@ class DaBaoGeGame {
     this.globalTopKills = 0;
     this.editingLayout = false;
     this.cursorUnlocked = false;
+    this.mapExpanded = false;
+    $('tactical-map-overlay').classList.add('hidden');
+    $('btn-free-cursor').classList.remove('active');
+    this.mapExpanded = false;
     this.rightDownAt = 0;
     this.format = 'ffa'; // 'ffa' | 'duel' | 'team'
     this.myRole = 'fighter'; // 'fighter' | 'spectator'
@@ -582,10 +586,15 @@ class DaBaoGeGame {
       this._wsSend({ type: 'chat', text: txt });
     });
     $('btn-pickup-sniper').addEventListener('click', () => this._tryPickupSniper());
-    $('controls-guide-overlay').addEventListener('click', () => $('controls-guide-overlay').classList.add('hidden'));
+    $('radar-box').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._toggleTacticalMap();
+    });
+    $('tactical-map-overlay').addEventListener('click', () => this._toggleTacticalMap(false));
 
     $('btn-free-cursor').addEventListener('click', () => {
       this.cursorUnlocked = !this.cursorUnlocked;
+      $('btn-free-cursor').classList.toggle('active', this.cursorUnlocked);
       if (this.cursorUnlocked && document.pointerLockElement) document.exitPointerLock();
       else if (!this.cursorUnlocked && !this.touchEnabled) this._requestLock();
     });
@@ -624,6 +633,11 @@ class DaBaoGeGame {
         this.isDraggingLobby = true;
         this.lastDragX = e.clientX;
       } else if (this.state === 'playing' && !this.touchEnabled && !this.isPointerLocked) {
+        this.cursorUnlocked = false;
+    this.mapExpanded = false;
+    $('tactical-map-overlay').classList.add('hidden');
+    $('btn-free-cursor').classList.remove('active');
+        $('btn-free-cursor').classList.remove('active');
         this._requestLock();
       }
     });
@@ -703,8 +717,14 @@ class DaBaoGeGame {
       if (e.code === 'AltLeft' || e.code === 'AltRight') {
         e.preventDefault();
         this.cursorUnlocked = !this.cursorUnlocked;
+        $('btn-free-cursor').classList.toggle('active', this.cursorUnlocked);
         if (this.cursorUnlocked && document.pointerLockElement) document.exitPointerLock();
         else if (!this.cursorUnlocked && !this.touchEnabled) this._requestLock();
+        return;
+      }
+      if (e.code === 'KeyT') {
+        e.preventDefault();
+        this._toggleTacticalMap();
         return;
       }
       if (this.playType === 'online' && this.isHost) {
@@ -1357,6 +1377,10 @@ class DaBaoGeGame {
     this.localFreezeTimer = 0;
     this.isAiming = false;
     this.cursorUnlocked = false;
+    this.mapExpanded = false;
+    $('tactical-map-overlay').classList.add('hidden');
+    $('btn-free-cursor').classList.remove('active');
+    this.mapExpanded = false;
     this.isTPS = false;
     this.teamWins = { red: 0, blue: 0 };
     $('scope-overlay').classList.remove('active');
@@ -1375,7 +1399,7 @@ class DaBaoGeGame {
 
     const isOnline = this.playType === 'online';
     const isOnlineHost = isOnline && this.isHost;
-    $('btn-free-cursor').classList.toggle('hidden', !(!this.touchEnabled && isOnlineHost));
+    $('btn-free-cursor').classList.toggle('hidden', this.touchEnabled);
     $('btn-ghost').classList.toggle('hidden', !isOnlineHost);
     $('btn-timestop').classList.toggle('hidden', !isOnlineHost);
     $('btn-announce').classList.toggle('hidden', !isOnline);
@@ -1389,15 +1413,20 @@ class DaBaoGeGame {
     $('btn-ghost').classList.remove('active');
     $('btn-timestop').textContent = '⏸';
 
-    // Show First-Entry Controls Guide (click anywhere to dismiss)
+    // Show First-Entry Controls Guide (auto-fades after 2s, never blocks input!)
     const gc = $('guide-content');
     if (this.touchEnabled) {
-      gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span><span><b>🔫 攻击</b> 按住连发+拖动瞄准</span>';
+      gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span><span><b>点击小地图</b> 放大战术地图</span>';
     } else {
       const kb = this.keybinds;
-      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称观察</span><span><b>左键 / 右键</b> 攻击 / 点按或长按瞄准</span><span><b>Alt / F1~F4</b> 解锁鼠标 / 房主快捷键</span>`;
+      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${kb.jump}</b> 跳跃/二段跳</span><span><b>${kb.dash}</b> 冲刺(5s)</span><span><b>${kb.skill}</b> 技能(30s)</span><span><b>${kb.swap}</b> 切武器</span><span><b>${kb.prone}</b> 趴下</span><span><b>长按 C</b> 第三人称观察</span><span><b>左键 / 右键</b> 攻击 / 点按或长按瞄准</span><span><b>Alt / T</b> 解锁鼠标 / 放大地图</span>`;
     }
-    $('controls-guide-overlay').classList.remove('hidden');
+    const guideEl = $('controls-guide-overlay');
+    clearTimeout(this._guideFadeTimer);
+    clearTimeout(this._guideHideTimer);
+    guideEl.classList.remove('hidden', 'fading');
+    this._guideFadeTimer = setTimeout(() => guideEl.classList.add('fading'), 2000);
+    this._guideHideTimer = setTimeout(() => guideEl.classList.add('hidden'), 2600);
 
     this.effects.clear();
     for (const g of this.grenades) this.scene.remove(g.mesh);
@@ -1547,11 +1576,11 @@ class DaBaoGeGame {
         sn.mesh.visible = false;
         sn.respawnTimer = 25.0;
         p.hasSniper = true;
-        p.sniperAmmo = 5;
+        p.sniperAmmo = 10;
         $('wpill-4').classList.remove('hidden');
         this._switchSlot(4);
         this.audio.playSkill('normal');
-        this._announce('🎯 获得迷彩绿狙击枪！', '5 发弹药 · 一枪秒杀！', '#4dff6a');
+        this._announce('🎯 获得迷彩绿狙击枪！', '10 发弹药 · 一枪秒杀！', '#4dff6a');
         return true;
       }
     }
@@ -1630,6 +1659,10 @@ class DaBaoGeGame {
     $('game-hud').classList.add('hidden');
     $('spectator-bar').classList.add('hidden');
     $('spectator-chat').classList.add('hidden');
+    clearTimeout(this._guideFadeTimer);
+    clearTimeout(this._guideHideTimer);
+    this.mapExpanded = false;
+    $('tactical-map-overlay').classList.add('hidden');
     $('controls-guide-overlay').classList.add('hidden');
     $('btn-pickup-sniper').classList.add('hidden');
     $('pause-modal').classList.add('hidden');
@@ -1716,17 +1749,9 @@ class DaBaoGeGame {
     $('reload-ring').classList.remove('hidden');
   }
 
-  _isAimInFrontCone() {
-    const p = this.player;
-    if (!p) return true;
-    const diff = Math.atan2(Math.sin(p.yaw - p.bodyYaw), Math.cos(p.yaw - p.bodyYaw));
-    return Math.abs(diff) <= Math.PI * 0.52;
-  }
-
   _handlePrimaryAttack(isInitial) {
     const p = this.player;
     if (!p || this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || p.respawnTimer > 0) return;
-    if (!this._isAimInFrontCone()) return; // Attack only allowed in front 180° of body!
     if (p.slot === 1 || p.slot === 4) {
       this._fireGun(p.slot === 4);
     } else if (p.slot === 2 && isInitial) {
@@ -2203,27 +2228,13 @@ class DaBaoGeGame {
     else if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.20 * dt);
 
     if (this.mouseDown && !this.ceremonyActive && p.respawnTimer <= 0 && this.myRole !== 'spectator') {
-      if (this._isAimInFrontCone()) {
-        if (p.slot === 1 || p.slot === 4) this._fireGun(p.slot === 4);
-        else if (p.slot === 2) this._throwGrenade();
-        else if (p.slot === 3) this._swingSword();
-      }
+      if (p.slot === 1 || p.slot === 4) this._fireGun(p.slot === 4);
+      else if (p.slot === 2) this._throwGrenade();
+      else if (p.slot === 3) this._swingSword();
     }
 
     const moveDir = this._getMoveDir();
-    // Dynamic body turning toward movement direction!
-    if (moveDir.lengthSq() > 0.01) {
-      const targetBodyYaw = Math.atan2(-moveDir.x, -moveDir.z);
-      const diff = Math.atan2(Math.sin(targetBodyYaw - p.bodyYaw), Math.cos(targetBodyYaw - p.bodyYaw));
-      p.bodyYaw += diff * Math.min(1, 10 * dt);
-    }
-    // 1st-person view limited to front 180° of bodyYaw; 3rd-person can look 360°!
-    if (!this.isTPS) {
-      const lookDiff = Math.atan2(Math.sin(p.yaw - p.bodyYaw), Math.cos(p.yaw - p.bodyYaw));
-      if (Math.abs(lookDiff) > Math.PI * 0.5) {
-        p.yaw = p.bodyYaw + Math.sign(lookDiff) * Math.PI * 0.5;
-      }
-    }
+    p.bodyYaw = p.yaw;
 
     // 0.75x normal speed, 1.0x holding Longsword, 0.4x when Prone!
     let spd = p.hero.speed * (p.isProne ? 0.4 : p.slot === 3 ? 1.0 : 0.75);
@@ -2255,7 +2266,24 @@ class DaBaoGeGame {
       const nz = p.pos.z + p.vel.z * dt;
       if (!this._collidesAt(p.pos.x, p.pos.y, nz)) p.pos.z = nz; else p.vel.z = 0;
 
-      p.pos.y += p.vel.y * dt;
+      const prevY = p.pos.y;
+      let nextY = prevY + p.vel.y * dt;
+      // Prevent jumping through stairs/platforms from underneath!
+      if (p.vel.y > 0) {
+        const cr = 0.42;
+        const headH = p.isProne ? 0.75 : 1.72;
+        for (const box of this.arena.colliders) {
+          if (
+            p.pos.x + cr > box.min.x && p.pos.x - cr < box.max.x &&
+            p.pos.z + cr > box.min.z && p.pos.z - cr < box.max.z &&
+            prevY + headH <= box.min.y + 0.18 && nextY + headH > box.min.y
+          ) {
+            nextY = Math.min(nextY, box.min.y - headH);
+            p.vel.y = 0;
+          }
+        }
+      }
+      p.pos.y = nextY;
       const fy = this._getFloorHeightAt(p.pos.x, p.pos.y, p.pos.z);
       if (p.pos.y <= fy) { p.pos.y = fy; p.vel.y = 0; p.onGround = true; p.jumpsLeft = 2; }
       else p.onGround = false;
@@ -2519,7 +2547,7 @@ class DaBaoGeGame {
     let bestY = 0;
     const r = 0.4;
     for (const box of this.arena.colliders) {
-      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && box.max.y <= y + 0.7 && box.max.y > bestY) {
+      if (x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z && box.max.y <= y + 0.72 && box.max.y > bestY) {
         bestY = box.max.y;
       }
     }
@@ -2664,33 +2692,239 @@ class DaBaoGeGame {
     this._annTimer = setTimeout(() => b.classList.add('hidden'), 2400);
   }
 
+  _toggleTacticalMap(force) {
+    this.mapExpanded = typeof force === 'boolean' ? force : !this.mapExpanded;
+    $('tactical-map-overlay').classList.toggle('hidden', !this.mapExpanded);
+    if (this.mapExpanded) this._drawTacticalMap();
+  }
+
+  _getRadarTargets() {
+    const targets = [];
+    if (this.ai && this.ai.hp > 0) {
+      targets.push({ pos: this.ai.group.position, color: '#ff2e55', name: `${this.ai.hero.shortName}[AI]`, isAlly: false });
+    }
+    for (const rp of this.remotePlayers.values()) {
+      if (!rp.inMatch || rp.dead) continue;
+      const isAlly = this.format === 'team' && rp.team === this.myTeam;
+      targets.push({ pos: rp.group.position, color: isAlly ? '#2de2ff' : '#ff2e55', name: rp.name, isAlly });
+    }
+    return targets;
+  }
+
   _drawRadar() {
     const canvas = $('radar-canvas');
     if (!canvas || !this.player) return;
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(45,226,255,0.28)';
-    ctx.beginPath(); ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2); ctx.stroke();
 
-    const cos = Math.cos(this.player.yaw), sin = Math.sin(this.player.yaw), scale = 1.05;
-    const targets = [];
-    if (this.ai) targets.push({ pos: this.ai.group.position, color: '#ff2e55' });
-    for (const rp of this.remotePlayers.values()) {
-      if (!rp.inMatch) continue;
-      const isAlly = this.format === 'team' && rp.team === this.myTeam;
-      targets.push({ pos: rp.group.position, color: isAlly ? '#2de2ff' : '#ff2e55' });
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2); ctx.clip();
+
+    const cos = Math.cos(this.player.yaw), sin = Math.sin(this.player.yaw), scale = 1.15;
+    const toRadar = (wx, wz) => {
+      const dx = wx - this.player.pos.x, dz = wz - this.player.pos.z;
+      return [cx + (dx * cos - dz * sin) * scale, cy + (dx * sin + dz * cos) * scale];
+    };
+
+    // Draw rotated dorm beds & center table outlines for spatial orientation
+    const drawRotatedRect = (rx, rz, rw, rd, fill) => {
+      const corners = [
+        toRadar(rx - rw / 2, rz - rd / 2),
+        toRadar(rx + rw / 2, rz - rd / 2),
+        toRadar(rx + rw / 2, rz + rd / 2),
+        toRadar(rx - rw / 2, rz + rd / 2),
+      ];
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(corners[0][0], corners[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(corners[i][0], corners[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    drawRotatedRect(0, 0, 11, 7, 'rgba(255, 190, 60, 0.22)');
+    if (this.arena?.bedSpots) {
+      for (const b of this.arena.bedSpots) {
+        drawRotatedRect(b.x, b.z, 11.5, 13, 'rgba(45, 226, 255, 0.16)');
+      }
     }
-    for (const t of targets) {
+
+    // Player FOV cone
+    ctx.fillStyle = 'rgba(46, 255, 156, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, cx - 4, -Math.PI * 0.72, -Math.PI * 0.28);
+    ctx.closePath();
+    ctx.fill();
+
+    // Targets (enemies & allies)
+    for (const t of this._getRadarTargets()) {
       const dx = t.pos.x - this.player.pos.x, dz = t.pos.z - this.player.pos.z;
       const rx = (dx * cos - dz * sin) * scale, ry = (dx * sin + dz * cos) * scale;
       const d = Math.hypot(rx, ry);
-      const cl = d > cx - 4 ? (cx - 4) / d : 1;
+      const maxR = cx - 5;
+      const cl = d > maxR ? maxR / d : 1;
+      const px = cx + rx * cl, py = cy + ry * cl;
       ctx.fillStyle = t.color;
-      ctx.beginPath(); ctx.arc(cx + rx * cl, cy + ry * cl, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, d > maxR ? 3.5 : 3, 0, Math.PI * 2); ctx.fill();
+      if (d > maxR) {
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
+    ctx.restore();
+
+    // Outer ring & player arrow
+    ctx.strokeStyle = 'rgba(45,226,255,0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2); ctx.stroke();
+
     ctx.fillStyle = '#2eff9c';
-    ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 5);
+    ctx.lineTo(cx - 3.5, cy + 3.5);
+    ctx.lineTo(cx + 3.5, cy + 3.5);
+    ctx.closePath();
+    ctx.fill();
+
+    if (this.mapExpanded) this._drawTacticalMap();
+  }
+
+  _drawTacticalMap() {
+    const canvas = $('tactical-map-canvas');
+    if (!canvas || !this.player) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const pad = 26, mapW = w - pad * 2, mapH = h - pad * 2;
+    const toMap = (wx, wz) => [
+      pad + ((wx + 33) / 66) * mapW,
+      pad + ((wz + 28) / 56) * mapH,
+    ];
+    const scaleX = mapW / 66, scaleZ = mapH / 56;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#070d1b';
+    ctx.fillRect(0, 0, w, h);
+
+    // Arena floor & grid
+    ctx.strokeStyle = 'rgba(45, 226, 255, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = -30; gx <= 30; gx += 6) {
+      const [x] = toMap(gx, 0);
+      ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, h - pad); ctx.stroke();
+    }
+    for (let gz = -24; gz <= 24; gz += 6) {
+      const [, y] = toMap(0, gz);
+      ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(45, 226, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad, pad, mapW, mapH);
+
+    // North window & South mural labels
+    ctx.fillStyle = 'rgba(45, 226, 255, 0.75)';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('北 · 全景窗', w / 2, 16);
+    ctx.fillText('南 · 合照墙', w / 2, h - 8);
+
+    // Beds & Stairs
+    if (this.arena?.bedSpots) {
+      for (const b of this.arena.bedSpots) {
+        const [bx, bz] = toMap(b.x - 5.75, b.z - 6.5);
+        ctx.fillStyle = 'rgba(45, 226, 255, 0.18)';
+        ctx.strokeStyle = 'rgba(45, 226, 255, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(bx, bz, 11.5 * scaleX, 13 * scaleZ);
+        ctx.strokeRect(bx, bz, 11.5 * scaleX, 13 * scaleZ);
+
+        // 1st-floor & 2nd-floor stairs
+        const s1x = b.x + b.side * 7.0;
+        const [sx1, sz1] = toMap(s1x - 1.05, b.z - 3.6);
+        ctx.fillStyle = 'rgba(255, 212, 71, 0.28)';
+        ctx.fillRect(sx1, sz1, 2.1 * scaleX, 7.6 * scaleZ);
+        const s2x = b.x + b.side * 3.4;
+        const [sx2, sz2] = toMap(s2x - 1.05, b.z + 0.1);
+        ctx.fillStyle = 'rgba(255, 154, 46, 0.32)';
+        ctx.fillRect(sx2, sz2, 2.1 * scaleX, 4.5 * scaleZ);
+      }
+    }
+
+    // Center Table & Stools
+    const [tx, tz] = toMap(-5.5, -3.5);
+    ctx.fillStyle = 'rgba(255, 190, 60, 0.25)';
+    ctx.strokeStyle = 'rgba(255, 190, 60, 0.65)';
+    ctx.fillRect(tx, tz, 11 * scaleX, 7 * scaleZ);
+    ctx.strokeRect(tx, tz, 11 * scaleX, 7 * scaleZ);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillText('中央餐桌', w / 2, h / 2 + 4);
+
+    // Water Dispenser
+    const [wx, wz] = toMap(28.8, -3.2);
+    ctx.fillStyle = 'rgba(68, 184, 255, 0.35)';
+    ctx.fillRect(wx, wz, 3.4 * scaleX, 3.4 * scaleZ);
+
+    // Active Snipers & Medkits
+    if (this.arena?.snipers) {
+      for (const sn of this.arena.snipers) {
+        if (!sn.active) continue;
+        const [mx, my] = toMap(sn.pos.x, sn.pos.z);
+        ctx.fillStyle = '#4dff6a';
+        ctx.fillText('🎯', mx, my + 4);
+      }
+    }
+    if (this.arena?.medkits) {
+      for (const mk of this.arena.medkits) {
+        if (!mk.active) continue;
+        const [mx, my] = toMap(mk.pos.x, mk.pos.z);
+        ctx.fillStyle = '#2de2ff';
+        ctx.fillText('➕', mx, my + 4);
+      }
+    }
+
+    // Player FOV cone & directional arrow
+    const [px, py] = toMap(this.player.pos.x, this.player.pos.z);
+    const faceAngle = Math.atan2(-Math.cos(this.player.yaw), -Math.sin(this.player.yaw));
+    ctx.fillStyle = 'rgba(46, 255, 156, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.arc(px, py, 68, faceAngle - 0.55, faceAngle + 0.55);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(faceAngle);
+    ctx.fillStyle = '#2eff9c';
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-5, -5);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Enemies & Allies with distance and height indicator
+    for (const t of this._getRadarTargets()) {
+      const [ex, ey] = toMap(t.pos.x, t.pos.z);
+      const dist = Math.round(Math.hypot(t.pos.x - this.player.pos.x, t.pos.z - this.player.pos.z));
+      const dy = t.pos.y - this.player.pos.y;
+      const elev = dy > 2.5 ? '▲' : dy < -2.5 ? '▼' : '';
+
+      ctx.fillStyle = t.color;
+      ctx.beginPath(); ctx.arc(ex, ey, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${t.name} ${dist}m${elev}`, ex, ey - 9);
+    }
   }
 
   _updateSpectatorCamera(targetPos, dt) {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>谁是大爆哥 // 306大学四人寝·全能大作战</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <script type="importmap">
     {
       "imports": {
@@ -238,8 +238,22 @@
         </div>
         <div class="radar-row">
           <div id="skill-timer-box" class="hidden"></div>
-          <canvas id="radar-canvas" width="76" height="76"></canvas>
+          <div class="radar-box" id="radar-box" title="按 T 或点击放大战术地图">
+            <canvas id="radar-canvas" width="76" height="76"></canvas>
+            <span class="radar-hint">T 地图</span>
+          </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Expanded Tactical Map Overlay (Toggle with T or tap minimap) -->
+    <div id="tactical-map-overlay" class="hidden">
+      <div class="tactical-map-card">
+        <div class="tactical-map-header">
+          <span>🗺 寝室战术地图（实时方位）</span>
+          <small>按 T 或点击关闭</small>
+        </div>
+        <canvas id="tactical-map-canvas" width="460" height="390"></canvas>
       </div>
     </div>
 
@@ -279,10 +293,10 @@
       </div>
     </div>
 
-    <!-- First-Entry Controls Guide (Click anywhere to dismiss) -->
+    <!-- First-Entry Controls Guide (Auto-fades after 2s) -->
     <div id="controls-guide-overlay" class="hidden">
       <div class="guide-box">
-        <h3>🎮 操作指南（点击屏幕任意位置关闭）</h3>
+        <h3>🎮 操作指南（2秒后自动渐隐）</h3>
         <div id="guide-content"></div>
       </div>
     </div>
@@ -375,6 +389,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/game.js?v=12"></script>
+  <script type="module" src="./src/game.js?v=13"></script>
 </body>
 </html>

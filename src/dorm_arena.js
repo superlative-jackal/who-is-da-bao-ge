@@ -134,8 +134,9 @@ export class GiantDormArena {
       { x: 21.5, z: -17, side: -1 },
       { x: 21.5, z: 14, side: -1 },
     ];
+    this.bedSpots = bedSpots;
     for (const b of bedSpots) {
-      // Desk Surface (y = 4.2m), supported by 4 slim corner legs (open underneath & wall-side!)
+      // Desk Surface (y = 4.2m, top = 4.475m), supported by 4 slim corner legs (open underneath & wall-side!)
       this._addBox(11.5, 0.55, 13, b.x, 4.2, b.z, woodMat);
       for (const ox of [-5.3, 5.3]) {
         for (const oz of [-6.0, 6.0]) {
@@ -150,12 +151,12 @@ export class GiantDormArena {
         }
       }
 
-      // Upper Bunk Platform (y = 9.0m) WITH STAIR OPENING on inner side!
+      // Upper Bunk Platform (y = 9.0m, top = 9.275m) WITH STAIR OPENING on inner side!
       // Outer half (always full length)
       this._addBox(6.8, 0.55, 13, b.x - b.side * 2.35, 9.0, b.z, metalMat);
       this._addBox(6.2, 0.65, 12.2, b.x - b.side * 2.35, 9.6, b.z, bedSheetMat);
-      // Inner half: split around stair opening (z: -6.5 to +0.5 solid, +0.5 to +6.5 open for stairs!)
-      this._addBox(4.7, 0.55, 7.2, b.x + b.side * 3.4, 9.0, b.z - 2.9, metalMat);
+      // Inner half: split around stair opening (z: -6.5 to -0.1 solid, -0.1 to +6.5 open for stairs!)
+      this._addBox(4.7, 0.55, 6.4, b.x + b.side * 3.4, 9.0, b.z - 3.3, metalMat);
 
       // Half-hollow Top Guardrails (openings to shoot through!)
       const railX = b.x + b.side * 5.55;
@@ -164,20 +165,22 @@ export class GiantDormArena {
       }
       this._addBox(0.24, 0.22, 12.2, railX, 10.75, b.z, metalMat);
 
-      // 1st-Floor Hollow Staircase (floating treads, passable underneath!)
-      const stair1X = b.x + b.side * 7.1;
-      for (let step = 0; step < 8; step++) {
-        const sy = (step + 1) * 0.52;
-        const sz = b.z + 6.0 - step * 1.1;
-        this._addBox(2.2, 0.28, 1.15, stair1X, sy, sz, metalMat);
+      // 1st-Floor Hollow Staircase (9 steps, floating treads, walkable space before & after!)
+      const stair1X = b.x + b.side * 7.0;
+      for (let step = 0; step < 9; step++) {
+        const topY = (step + 1) * 0.48;
+        const sy = topY - 0.12;
+        const sz = b.z + 3.6 - step * 0.85;
+        this._addBox(2.1, 0.24, 0.95, stair1X, sy, sz, metalMat);
       }
 
-      // 2nd-Floor Hollow Staircase on INNER side leading up through the upper deck opening!
+      // 2nd-Floor Hollow Staircase on INNER side (10 steps, walkable space before 1st & after last step!)
       const stair2X = b.x + b.side * 3.4;
-      for (let step = 0; step < 9; step++) {
-        const sy = 4.35 + (step + 1) * 0.52;
-        const sz = b.z + 5.8 - step * 0.65;
-        this._addBox(2.1, 0.26, 0.95, stair2X, sy, sz, woodMat);
+      for (let step = 0; step < 10; step++) {
+        const topY = 4.475 + (step + 1) * 0.45;
+        const sy = topY - 0.11;
+        const sz = b.z + 4.3 - step * 0.45;
+        this._addBox(2.1, 0.22, 0.62, stair2X, sy, sz, woodMat);
       }
 
       // Camo-Green Sniper Rifle Easter Egg on top of each upper bunk!
