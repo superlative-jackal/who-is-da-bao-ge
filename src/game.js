@@ -1215,17 +1215,18 @@ class DaBaoGeGame {
             this.audio.playKill();
             this._announce('+1 击杀！', `当前击杀: ${this.player.kills}`, '#2eff9c');
             if (this.format === 'team') {
-              // Check if our team reached 6 kills this round!
-              let teamK = this.player.kills;
+              let teamK = this.myRole !== 'spectator' ? this.player.kills : 0;
               for (const rp of this.remotePlayers.values()) {
                 if (rp.team === this.myTeam) teamK += rp.kills;
               }
-              if (teamK >= 6) {
+              if (teamK >= 8) {
                 this.teamWins[this.myTeam]++;
                 if (this.teamWins[this.myTeam] >= 3) {
                   this._triggerOnlineMatchOver();
                 } else {
                   this._wsSend({ type: 'team_round_win', winner: this.myTeam, teamWins: this.teamWins });
+                  this._announce(`${this.myTeam === 'red' ? '🔴 红队' : '🔵 蓝队'} 赢得本局！`, `比分 红 ${this.teamWins.red} : ${this.teamWins.blue} 蓝`, this.myTeam === 'red' ? '#ff2e88' : '#2de2ff');
+                  this._resetForNextTeamRound();
                 }
               }
             } else if (this.player.kills >= 10) {
@@ -1373,7 +1374,7 @@ class DaBaoGeGame {
     $('warmup-banner').classList.add('hidden');
     $('btn-endround').textContent = '⏹';
     $('btn-endround').classList.remove('start-ready');
-    this._announce('正式开局！', this.format === 'team' ? '团队2V2五局三胜 · 每局先6杀胜！' : '开始计分 · 率先 10 杀获胜！', '#2eff9c');
+    this._announce('正式开局！', this.format === 'team' ? '团队2V2五局三胜 · 每局先8杀胜！' : '开始计分 · 率先 10 杀获胜！', '#2eff9c');
   }
 
   startMatch(activeNow = true) {
@@ -1590,7 +1591,7 @@ class DaBaoGeGame {
         $('wpill-4').classList.remove('hidden');
         this._switchSlot(4);
         this.audio.playSkill('normal');
-        this._announce('🎯 获得迷彩绿狙击枪！', '10 发弹药 · 一枪秒杀！', '#4dff6a');
+        this._announce('🎯 获得迷彩绿狙击枪！', '10 发弹药 · 2 枪致命！', '#4dff6a');
         return true;
       }
     }
@@ -1802,8 +1803,8 @@ class DaBaoGeGame {
 
     this.audio.playShot(isSniper ? 'volt' : p.hero.id, isSniper);
 
-    // Camo Sniper = 999 (1-shot kill!); Gun = 15-shot kill (scoped or unscoped)
-    const dmg = isSniper ? 999 : (mode.maxHp / 15);
+    // Camo Sniper = 2-shot kill; Gun = 10-shot kill (scoped or unscoped)
+    const dmg = isSniper ? Math.ceil(mode.maxHp / 2) : (mode.maxHp / 10);
     const muzzle = new THREE.Vector3(0.24, -0.15, -0.75).applyMatrix4(this.camera.matrixWorld);
 
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
@@ -2133,13 +2134,32 @@ class DaBaoGeGame {
   }
 
   _triggerOnlineMatchOver() {
-    const rankings = [
-      { name: this.playerName, portrait: this.player.hero.portrait, kills: this.player.kills, deaths: this.player.deaths },
-    ];
-    for (const rp of this.remotePlayers.values()) {
-      rankings.push({ name: rp.name, portrait: rp.hero.portrait, kills: rp.kills, deaths: rp.deaths });
+    let rankings;
+    if (this.format === 'team') {
+      const members = [
+        { id: 'me', name: this.playerName, portrait: this.player.hero.portrait, kills: this.player.kills, deaths: this.player.deaths, team: this.myTeam, role: this.myRole },
+      ];
+      for (const rp of this.remotePlayers.values()) {
+        members.push({ id: rp.id, name: rp.name, portrait: rp.hero.portrait, kills: rp.kills, deaths: rp.deaths, team: rp.team, role: rp.role });
+      }
+      const winTeam = this.teamWins.red >= this.teamWins.blue ? 'red' : 'blue';
+      rankings = members
+        .filter((m) => m.role !== 'spectator')
+        .map((m) => ({
+          ...m,
+          name: `${m.team === 'blue' ? '🔵[蓝队]' : '🔴[红队]'} ${m.name}`,
+          teamWins: this.teamWins[m.team] || 0,
+        }))
+        .sort((a, b) => (b.team === winTeam ? 1 : 0) - (a.team === winTeam ? 1 : 0) || b.teamWins - a.teamWins || b.kills - a.kills);
+    } else {
+      rankings = [
+        { name: this.playerName, portrait: this.player.hero.portrait, kills: this.player.kills, deaths: this.player.deaths },
+      ];
+      for (const rp of this.remotePlayers.values()) {
+        rankings.push({ name: rp.name, portrait: rp.hero.portrait, kills: rp.kills, deaths: rp.deaths });
+      }
+      rankings.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     }
-    rankings.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     this._wsSend({ type: 'match_over', rankings });
     this._triggerVictoryCeremony(rankings);
   }
@@ -2584,17 +2604,37 @@ class DaBaoGeGame {
 
     const sb = $('scoreboard-bar');
     sb.innerHTML = '';
-    const chips = [{ name: this.playerName, img: p.hero.portrait, hp: p.hp / p.maxHp, k: p.kills }];
-    if (this.ai) chips.push({ name: `${this.ai.hero.shortName}[AI]`, img: this.ai.hero.portrait, hp: this.ai.hp / this.ai.maxHp, k: this.ai.kills });
-    for (const rp of this.remotePlayers.values()) {
-      if (!rp.inMatch) continue;
-      chips.push({ name: rp.name, img: rp.hero.portrait, hp: rp.hp / mode.maxHp, k: rp.kills });
-    }
-    for (const c of chips) {
-      const d = document.createElement('div');
-      d.className = 'sb-chip';
-      d.innerHTML = `<img src="${c.img}" /><div><div>${c.name} ${c.k}杀</div><div class="sb-hp"><div style="width:${Math.max(0, c.hp * 100)}%"></div></div></div>`;
-      sb.appendChild(d);
+    if (this.format === 'team' && this.playType === 'online') {
+      let redK = this.myRole !== 'spectator' && this.myTeam === 'red' ? p.kills : 0;
+      let blueK = this.myRole !== 'spectator' && this.myTeam === 'blue' ? p.kills : 0;
+      for (const rp of this.remotePlayers.values()) {
+        if (!rp.inMatch) continue;
+        if (rp.team === 'blue') blueK += rp.kills;
+        else redK += rp.kills;
+      }
+      const redDiv = document.createElement('div');
+      redDiv.className = 'sb-chip';
+      redDiv.style.borderColor = '#ff2e88';
+      redDiv.innerHTML = `<div><div>🔴 红队 ${redK}/8杀 · ${this.teamWins.red}胜</div><div class="sb-hp"><div style="width:${Math.min(100, (redK / 8) * 100)}%;background:#ff2e88"></div></div></div>`;
+      const blueDiv = document.createElement('div');
+      blueDiv.className = 'sb-chip';
+      blueDiv.style.borderColor = '#2de2ff';
+      blueDiv.innerHTML = `<div><div>🔵 蓝队 ${blueK}/8杀 · ${this.teamWins.blue}胜</div><div class="sb-hp"><div style="width:${Math.min(100, (blueK / 8) * 100)}%;background:#2de2ff"></div></div></div>`;
+      sb.appendChild(redDiv);
+      sb.appendChild(blueDiv);
+    } else {
+      const chips = [{ name: this.playerName, img: p.hero.portrait, hp: p.hp / p.maxHp, k: p.kills }];
+      if (this.ai) chips.push({ name: `${this.ai.hero.shortName}[AI]`, img: this.ai.hero.portrait, hp: this.ai.hp / this.ai.maxHp, k: this.ai.kills });
+      for (const rp of this.remotePlayers.values()) {
+        if (!rp.inMatch) continue;
+        chips.push({ name: rp.name, img: rp.hero.portrait, hp: rp.hp / mode.maxHp, k: rp.kills });
+      }
+      for (const c of chips) {
+        const d = document.createElement('div');
+        d.className = 'sb-chip';
+        d.innerHTML = `<img src="${c.img}" /><div><div>${c.name} ${c.k}杀</div><div class="sb-hp"><div style="width:${Math.max(0, c.hp * 100)}%"></div></div></div>`;
+        sb.appendChild(d);
+      }
     }
 
     // Update overhead 3D kill tags, live HP bars & global top-killer announcement

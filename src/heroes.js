@@ -61,7 +61,7 @@ export const GAME_MODES = {
   limited: {
     id: 'limited',
     label: '有限手雷',
-    desc: '100 HP · 步枪(15发死) + 5颗手雷(可拾取) + 长剑(3刀死)',
+    desc: '100 HP · 步枪(10发死) + 5颗手雷(可拾取) + 长剑(3刀死)',
     maxHp: 100,
     startGrenades: 5,
     maxGrenades: 8,
