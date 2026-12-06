@@ -1363,6 +1363,15 @@ class DaBaoGeGame {
     p.kills = 0;
     p.deaths = 0;
     p.respawnTimer = 0;
+    p.reloading = false;
+    p.reloadTimer = 0;
+    p.fireCd = 0;
+    p.hasSniper = false;
+    p.sniperAmmo = 0;
+    $('reload-ring').classList.add('hidden');
+    $('wpill-4').classList.add('hidden');
+    this._switchSlot(1);
+    for (const sn of this.arena.snipers) { sn.active = true; sn.respawnTimer = 0; sn.mesh.visible = true; }
     for (const rp of this.remotePlayers.values()) { rp.kills = 0; rp.deaths = 0; rp.hp = mode.maxHp; }
   }
 
@@ -3033,9 +3042,18 @@ class DaBaoGeGame {
           const mode = GAME_MODES[this.modeId];
           p.hp = mode.maxHp; p.ammo = p.magSize; p.grenades = mode.startGrenades;
           p.invulnTimer = 3.0; p.isProne = false;
+          p.reloading = false; p.reloadTimer = 0; p.fireCd = 0;
+          $('reload-ring').classList.add('hidden');
+          if (!p.hasSniper || p.sniperAmmo <= 0) {
+            p.hasSniper = false; p.sniperAmmo = 0;
+            $('wpill-4').classList.add('hidden');
+            if (p.slot === 4) p.slot = 1;
+          } else {
+            $('wpill-4').classList.remove('hidden');
+          }
           p.pos.copy(this._getMySpawnPoint());
           p.tpsModel.rotation.x = 0;
-          this._applyViewMode();
+          this._switchSlot(p.slot);
           this._announce('重新部署', '获得 3 秒无敌护罩', '#2de2ff');
         }
       } else {
