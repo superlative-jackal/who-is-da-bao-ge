@@ -285,6 +285,10 @@ export class GiantDormArena {
         this._addBox(2.1, 0.22, 0.62, stair2X, topY - 0.11, b.z + 4.3 - step * 0.45, woodMat);
       }
 
+      // Upper bunk tactical cover blocks so snipers/players on beds have cover!
+      this._addBox(2.2, 1.35, 1.0, b.x + b.side * 2.2, 10.6, b.z + 2.8, coverMat, true);
+      this._addBox(1.8, 1.15, 1.2, b.x + b.side * 0.5, 10.5, b.z - 4.4, woodMat, true);
+
       // Camo-Green Sniper Rifle spawn on upper bunk
       const sPos = new THREE.Vector3(b.x + b.side * 2.2, 10.45, b.z - 2.0);
       const sMesh = this._buildCamoSniperMesh();
@@ -319,7 +323,7 @@ export class GiantDormArena {
     }
     this.refreshSnipers();
 
-    // Tall Tactical Cover Buildings / Wardrobes / Bookshelves (taller than players!)
+    // Tall Tactical Cover Buildings / Wardrobes / Bookshelves (more cover around beds & aisles!)
     const covers = [
       [3.6, 4.4, 7.2, -16, 2.2, -13, darkWoodMat],
       [3.6, 4.4, 7.2, 16, 2.2, 13, darkWoodMat],
@@ -329,6 +333,13 @@ export class GiantDormArena {
       [4.5, 5.2, 4.5, 18, 2.6, 0, towerMat],
       [8.0, 3.6, 2.4, 0, 1.8, -16, coverMat],
       [8.0, 3.6, 2.4, 0, 1.8, 16, coverMat],
+      // Extra cover around the 4 loft beds
+      [2.6, 3.4, 4.8, -24.5, 1.7, -24, darkWoodMat],
+      [2.6, 3.4, 4.8, -24.5, 1.7, 20, darkWoodMat],
+      [2.6, 3.4, 4.8, 24.5, 1.7, -24, darkWoodMat],
+      [2.6, 3.4, 4.8, 24.5, 1.7, 20, darkWoodMat],
+      [5.5, 3.0, 2.2, -34, 1.5, -5, coverMat],
+      [5.5, 3.0, 2.2, 34, 1.5, 5, coverMat],
     ];
     for (const [w, h, d, x, y, z, m] of covers) {
       this._addBox(w, h, d, x, y, z, m, true);
@@ -368,7 +379,7 @@ export class GiantDormArena {
       );
       pad.position.copy(pos);
       this.group.add(pad);
-      this.jumpPads.push({ mesh: pad, pos: pos.clone(), power: 21.5 });
+      this.jumpPads.push({ mesh: pad, pos: pos.clone(), power: 28.5 });
     }
 
     // Giant Ceiling Fan
@@ -422,9 +433,9 @@ export class GiantDormArena {
       this.pickups.push({ mesh: g, pos: pos.clone(), active: true, respawnTimer: 0 });
     }
 
-    // Special Weapon Pickups (2 slots, hidden at start, 1 random type every 30s!)
+    // Special Weapon Pickups (6 slots so un-picked weapons stay until picked up; 1 random type every 30s)
     this.weaponCycleTimer = 30.0;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 6; i++) {
       const container = new THREE.Group();
       const subMeshes = {
         rpg: this._buildSpecialWeaponMesh('rpg'),
@@ -434,7 +445,7 @@ export class GiantDormArena {
       container.add(subMeshes.rpg, subMeshes.shotgun, subMeshes.gatling);
       container.visible = false;
       this.group.add(container);
-      this.weaponPickups.push({ kind: 'rpg', mesh: container, subMeshes, pos: new THREE.Vector3(0, 0.8, 0), active: false });
+      this.weaponPickups.push({ kind: 'rpg', ammo: null, mesh: container, subMeshes, pos: new THREE.Vector3(0, 0.8, 0), active: false });
     }
 
     // Drivable & Attackable Vehicles (hidden at start, 1 random vehicle every 60s, HP = 10x player!)
@@ -448,7 +459,7 @@ export class GiantDormArena {
       const mesh = this.buildVehicleMesh(vd.kind);
       mesh.visible = false;
       this.group.add(mesh);
-      this.vehicles.push({
+      const vhObj = {
         id: vd.id,
         kind: vd.kind,
         label: vd.label,
@@ -459,25 +470,82 @@ export class GiantDormArena {
         maxHp: 1000,
         active: false,
         occupiedBy: null,
-      });
+        hpSprite: null,
+        lastHpDrawn: -1,
+      };
+      this.updateVehicleHpBar(vhObj);
+      this.vehicles.push(vhObj);
+    }
+  }
+
+  updateVehicleHpBar(vh) {
+    if (!vh || Math.ceil(vh.hp) === vh.lastHpDrawn) return;
+    vh.lastHpDrawn = Math.ceil(vh.hp);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(8, 14, 28, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(6, 6, 244, 52, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#ff9a2e';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${vh.label} ${Math.ceil(vh.hp)}/${vh.maxHp}`, 128, 28);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(24, 38, 208, 11);
+    const pct = Math.max(0, Math.min(1, vh.hp / Math.max(1, vh.maxHp)));
+    ctx.fillStyle = pct > 0.5 ? '#2eff9c' : pct > 0.25 ? '#ffd447' : '#ff3b5c';
+    ctx.fillRect(24, 38, 208 * pct, 11);
+
+    if (vh.hpSprite) {
+      if (vh.hpSprite.material.map) vh.hpSprite.material.map.dispose();
+      vh.hpSprite.material.map = new THREE.CanvasTexture(c);
+      vh.hpSprite.material.needsUpdate = true;
+    } else {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: true }));
+      sp.scale.set(3.2, 0.8, 1);
+      sp.position.set(0, 3.6, 0);
+      vh.mesh.add(sp);
+      vh.hpSprite = sp;
     }
   }
 
   _randomOpenFloorPos(yVal = 0.65, clearance = 2.5) {
-    for (let t = 0; t < 40; t++) {
-      const x = (Math.random() - 0.5) * 84;
-      const z = (Math.random() - 0.5) * 68;
-      if (Math.abs(x) < 9 && Math.abs(z) < 7) continue;
+    for (let t = 0; t < 60; t++) {
+      const x = (Math.random() - 0.5) * 86;
+      const z = (Math.random() - 0.5) * 70;
+      if (Math.abs(x) < 11 && Math.abs(z) < 8) continue;
       let blocked = false;
       for (const box of this.colliders) {
-        if (x + clearance > box.min.x && x - clearance < box.max.x && z + clearance > box.min.z && z - clearance < box.max.z && box.min.y < 3.5) {
+        if (x + clearance > box.min.x && x - clearance < box.max.x && z + clearance > box.min.z && z - clearance < box.max.z && box.min.y < 5.0) {
           blocked = true;
           break;
         }
       }
       if (!blocked) return new THREE.Vector3(x, yVal, z);
     }
-    return new THREE.Vector3(0, yVal, 22);
+    return new THREE.Vector3(0, yVal, 23);
+  }
+
+  _randomWeaponPos() {
+    const r = Math.random();
+    if (r < 0.25 && this.bedSpots?.length) {
+      const b = this.bedSpots[Math.floor(Math.random() * this.bedSpots.length)];
+      return new THREE.Vector3(b.x + b.side * 2.0, 10.4, b.z + (Math.random() - 0.5) * 6);
+    }
+    if (r < 0.4) {
+      const tz = Math.random() < 0.5 ? -30 : 30;
+      return new THREE.Vector3((Math.random() - 0.5) * 3, 12.4, tz + (Math.random() - 0.5) * 3);
+    }
+    if (r < 0.5) {
+      return new THREE.Vector3((Math.random() - 0.5) * 7, 4.9, (Math.random() - 0.5) * 4);
+    }
+    return this._randomOpenFloorPos(0.85, 1.5);
   }
 
   resetMatchSpawns(modeMaxHp = 100) {
@@ -487,6 +555,7 @@ export class GiantDormArena {
     this.refreshSnipers();
     for (const wp of this.weaponPickups) {
       wp.active = false;
+      wp.ammo = null;
       wp.mesh.visible = false;
     }
     for (const vh of this.vehicles) {
@@ -494,48 +563,65 @@ export class GiantDormArena {
       vh.occupiedBy = null;
       vh.hp = modeMaxHp * 10;
       vh.maxHp = modeMaxHp * 10;
+      vh.lastHpDrawn = -1;
+      this.updateVehicleHpBar(vh);
       vh.mesh.visible = false;
     }
+  }
+
+  setWeaponSlotKind(wp, kind, customAmmo = null) {
+    wp.kind = kind;
+    wp.ammo = customAmmo;
+    for (const [k, sm] of Object.entries(wp.subMeshes)) sm.visible = (k === kind);
   }
 
   refreshWeapons() {
     this.weaponCycleTimer = 30.0;
     const kinds = ['rpg', 'shotgun', 'gatling'];
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    const count = Math.random() < 0.5 ? 1 : 2;
-    for (let i = 0; i < this.weaponPickups.length; i++) {
-      const wp = this.weaponPickups[i];
-      if (i < count) {
-        wp.kind = kind;
-        for (const [k, sm] of Object.entries(wp.subMeshes)) sm.visible = (k === kind);
-        wp.pos.copy(this._randomOpenFloorPos(0.85, 1.5));
-        wp.mesh.position.copy(wp.pos);
-        wp.active = true;
-        wp.mesh.visible = true;
-      } else {
-        wp.active = false;
-        wp.mesh.visible = false;
-      }
+    const targetCount = Math.random() < 0.5 ? 1 : 2;
+    let spawned = 0;
+    for (const wp of this.weaponPickups) {
+      if (wp.active) continue; // Preserve un-picked weapons!
+      if (spawned >= targetCount) break;
+      this.setWeaponSlotKind(wp, kind, null);
+      wp.pos.copy(this._randomWeaponPos());
+      wp.mesh.position.copy(wp.pos);
+      wp.active = true;
+      wp.mesh.visible = true;
+      spawned++;
     }
+    if (spawned === 0) return null;
     const label = kind === 'rpg' ? '🚀 高爆火箭筒' : kind === 'shotgun' ? '💥 重型散弹枪' : '🔥 加特林机枪';
-    return { kind, label, count };
+    return { kind, label, count: spawned };
   }
 
   refreshVehicles(modeMaxHp = 100) {
     this.vehicleCycleTimer = 60.0;
-    // Keep any occupied vehicle alive; otherwise hide unoccupied ones and spawn 1 random vehicle
-    for (const vh of this.vehicles) {
-      if (!vh.occupiedBy) {
-        vh.active = false;
-        vh.mesh.visible = false;
-      }
-    }
-    const candidates = this.vehicles.filter((v) => !v.occupiedBy);
+    // Preserve active/un-destroyed vehicles until picked up/destroyed or match ends!
+    const candidates = this.vehicles.filter((v) => !v.active && !v.occupiedBy);
     if (candidates.length === 0) return null;
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
     picked.maxHp = modeMaxHp * 10;
     picked.hp = picked.maxHp;
-    picked.pos.copy(this._randomOpenFloorPos(0.0, 3.2));
+    picked.lastHpDrawn = -1;
+    this.updateVehicleHpBar(picked);
+    // Open aisle spots guaranteed clear of obstacles
+    const openCandidates = [
+      new THREE.Vector3(-12, 0, -24),
+      new THREE.Vector3(12, 0, 24),
+      new THREE.Vector3(-26, 0, -10),
+      new THREE.Vector3(26, 0, 10),
+      this._randomOpenFloorPos(0.0, 4.2),
+    ];
+    let spawnPos = openCandidates[Math.floor(Math.random() * openCandidates.length)];
+    // Check not overlapping other active vehicles
+    for (let t = 0; t < 10; t++) {
+      const cand = t === 0 ? spawnPos : this._randomOpenFloorPos(0.0, 4.2);
+      const overlap = this.vehicles.some((v) => v.active && v.pos.distanceTo(cand) < 6.0);
+      if (!overlap) { spawnPos = cand; break; }
+    }
+    picked.pos.copy(spawnPos);
     picked.yaw = Math.random() * Math.PI * 2;
     picked.mesh.position.copy(picked.pos);
     picked.mesh.rotation.set(0, picked.yaw, 0);
