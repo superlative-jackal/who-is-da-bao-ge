@@ -11,14 +11,19 @@ export class GiantDormArena {
     this.pickups = [];
     this.medkits = [];
     this.snipers = [];
+    this.weaponPickups = [];
+    this.jumpPads = [];
+    this.vehicles = [];
     this.fanGroup = null;
 
-    // 4 spawn points: East, South, West, North (东、南、西、北)
+    this.bounds = { xMin: -50.2, xMax: 50.2, zMin: -41.8, zMax: 41.2, yMax: 26.8 };
+
+    // 4 spawn points: East, South, West, North
     this.spawnPoints = [
-      new THREE.Vector3(28, 0.2, 0),
-      new THREE.Vector3(0, 0.2, 24),
-      new THREE.Vector3(-28, 0.2, 0),
-      new THREE.Vector3(0, 0.2, -24),
+      new THREE.Vector3(44, 0.2, 0),
+      new THREE.Vector3(0, 0.2, 36),
+      new THREE.Vector3(-44, 0.2, 0),
+      new THREE.Vector3(0, 0.2, -36),
     ];
   }
 
@@ -38,7 +43,7 @@ export class GiantDormArena {
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(14, 12);
+    tex.repeat.set(22, 18);
     return tex;
   }
 
@@ -77,6 +82,104 @@ export class GiantDormArena {
     return g;
   }
 
+  _buildSpecialWeaponMesh(kind) {
+    const g = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2430, metalness: 0.7, roughness: 0.3 });
+    let ringColor = 0xff4d4d;
+    if (kind === 'rpg') {
+      ringColor = 0xff5e2e;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.5, 12), new THREE.MeshStandardMaterial({ color: 0x4c5e38, roughness: 0.5 }));
+      tube.rotation.x = Math.PI / 2;
+      const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 12), new THREE.MeshStandardMaterial({ color: 0xd9381e, roughness: 0.4 }));
+      warhead.rotation.x = -Math.PI / 2;
+      warhead.position.z = -0.92;
+      g.add(tube, warhead);
+    } else if (kind === 'shotgun') {
+      ringColor = 0xffbe2e;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 1.25), new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.6 }));
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 10), darkMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.06, -0.7);
+      g.add(body, barrel);
+    } else {
+      // gatling
+      ringColor = 0x2de2ff;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.9), darkMat);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 8), new THREE.MeshStandardMaterial({ color: 0x8ea0b8, metalness: 0.85 }));
+        b.rotation.x = Math.PI / 2;
+        b.position.set(Math.cos(a) * 0.07, Math.sin(a) * 0.07, -0.8);
+        g.add(b);
+      }
+      g.add(body);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.9, 0.055, 8, 24),
+      new THREE.MeshBasicMaterial({ color: ringColor })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.22;
+    g.add(ring);
+    return g;
+  }
+
+  buildVehicleMesh(kind) {
+    const g = new THREE.Group();
+    if (kind === 'tank') {
+      const armor = new THREE.MeshStandardMaterial({ color: 0x3b5332, roughness: 0.55, metalness: 0.4 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x1b2019, roughness: 0.7 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 4.8), armor);
+      hull.position.y = 0.85;
+      const treadL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 5.1), dark);
+      treadL.position.set(-1.65, 0.45, 0);
+      const treadR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 5.1), dark);
+      treadR.position.set(1.65, 0.45, 0);
+      const turret = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 2.3), armor);
+      turret.position.set(0, 1.85, 0.15);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 12), dark);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 1.88, -2.2);
+      g.add(hull, treadL, treadR, turret, barrel);
+    } else if (kind === 'jet') {
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4b627d, roughness: 0.35, metalness: 0.65 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x2de2ff, roughness: 0.1, metalness: 0.4, transparent: true, opacity: 0.75 });
+      const fuse = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 4.8), bodyMat);
+      fuse.position.y = 1.2;
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.6, 8), bodyMat);
+      nose.rotation.x = -Math.PI / 2;
+      nose.position.set(0, 1.15, -3.1);
+      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 1.5), glassMat);
+      cockpit.position.set(0, 1.75, -0.8);
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 1.7), bodyMat);
+      wings.position.set(0, 1.15, 0.3);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.2, 1.1), bodyMat);
+      tail.position.set(0, 2.0, 1.9);
+      g.add(fuse, nose, cockpit, wings, tail);
+    } else {
+      // apc (armored car)
+      const apcMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.5, metalness: 0.5 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.35, 4.4), apcMat);
+      body.position.y = 1.15;
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 0.55, 12), apcMat);
+      turret.position.set(0, 2.05, -0.2);
+      const mg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 8), wheelMat);
+      mg.rotation.x = Math.PI / 2;
+      mg.position.set(0, 2.1, -1.3);
+      g.add(body, turret, mg);
+      for (const wx of [-1.45, 1.45]) {
+        for (const wz of [-1.4, 1.4]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.45, 12), wheelMat);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(wx, 0.55, wz);
+          g.add(w);
+        }
+      }
+    }
+    return g;
+  }
+
   build() {
     const floorMat = new THREE.MeshStandardMaterial({ map: this._makeTileTexture(), roughness: 0.65, metalness: 0.08 });
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.85 });
@@ -86,114 +189,150 @@ export class GiantDormArena {
     const bedSheetMat = new THREE.MeshStandardMaterial({ color: 0x7da4d4, roughness: 0.85 });
     const curtainMat = new THREE.MeshStandardMaterial({ color: 0x2d6bc4, roughness: 0.7, side: THREE.DoubleSide });
     const acMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.35 });
+    const coverMat = new THREE.MeshStandardMaterial({ color: 0x4b5d73, roughness: 0.6, metalness: 0.25 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x364254, roughness: 0.5, metalness: 0.45 });
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(68, 58), floorMat);
+    // Expanded 104 x 86 Mega Dorm Arena
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(104, 86), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
     this.rayMeshes.push(floor);
 
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(68, 58), wallMat);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(104, 86), wallMat);
     ceil.rotation.x = Math.PI / 2;
-    ceil.position.y = 22;
+    ceil.position.y = 28;
     this.group.add(ceil);
 
-    // Perimeter Walls
-    this._addBox(68, 22, 1.5, 0, 11, 29, wallMat);
-    this._addBox(1.5, 22, 58, -34, 11, 0, wallMat);
-    this._addBox(1.5, 22, 58, 34, 11, 0, wallMat);
-    this._addBox(22, 22, 1.5, -23, 11, -29, wallMat);
-    this._addBox(22, 22, 1.5, 23, 11, -29, wallMat);
-    this._addBox(24, 5, 1.5, 0, 2.5, -29, wallMat);
-    this._addBox(24, 4, 1.5, 0, 20, -29, wallMat);
+    // Perimeter Walls (x = +-52, z = +-43)
+    this._addBox(104, 28, 1.5, 0, 14, 43, wallMat);
+    this._addBox(1.5, 28, 86, -52, 14, 0, wallMat);
+    this._addBox(1.5, 28, 86, 52, 14, 0, wallMat);
+    // North Wall with Large Window Opening (x: -14..14, y: 5..19)
+    this._addBox(38, 28, 1.5, -33, 14, -43, wallMat);
+    this._addBox(38, 28, 1.5, 33, 14, -43, wallMat);
+    this._addBox(28, 5, 1.5, 0, 2.5, -43, wallMat);
+    this._addBox(28, 9, 1.5, 0, 23.5, -43, wallMat);
+
+    // Solid Window Sill & Window Top Ledge (allow standing/perching!)
+    this._addBox(28, 0.55, 3.2, 0, 4.9, -41.4, woodMat, true);
+    this._addBox(28, 0.55, 3.4, 0, 18.8, -41.2, acMat, true);
 
     // Blue Dorm Curtains & Giant AC
-    this._addBox(5.5, 13.5, 0.4, -9.5, 11.5, -27.8, curtainMat, false);
-    this._addBox(5.5, 13.5, 0.4, 9.5, 11.5, -27.8, curtainMat, false);
-    this._addBox(8.5, 2.4, 2.2, 0, 18.2, -27.2, acMat, false);
+    this._addBox(6.0, 14.5, 0.4, -11.5, 12.0, -41.8, curtainMat, false);
+    this._addBox(6.0, 14.5, 0.4, 11.5, 12.0, -41.8, curtainMat, false);
+    this._addBox(10.0, 2.4, 2.2, 0, 20.2, -41.2, acMat, false);
 
     // Squad Photo Poster ("306 · ikun之家") on South Wall
     const texLoader = new THREE.TextureLoader();
     const squadTex = texLoader.load('./assets/textures/dorm_squad.jpg');
     squadTex.colorSpace = THREE.SRGBColorSpace;
-    this._addBox(15, 9.5, 0.3, 0, 10.5, 28.0, darkWoodMat, false);
-    const poster = new THREE.Mesh(new THREE.PlaneGeometry(14, 8.6), new THREE.MeshBasicMaterial({ map: squadTex }));
-    poster.position.set(0, 10.5, 27.8);
+    this._addBox(18, 11.2, 0.3, 0, 12.5, 42.0, darkWoodMat, false);
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(16.8, 10.2), new THREE.MeshBasicMaterial({ map: squadTex }));
+    poster.position.set(0, 12.5, 41.8);
     poster.rotation.y = Math.PI;
     this.group.add(poster);
 
-    // 4 Redesigned Giant Loft Beds:
-    // - No giant blocking pillar
-    // - Hollow stairs (walkable underneath!)
-    // - Inner 2nd-floor stairs with opening cut in upper bunk deck
-    // - Open wall-side gap for shooting down from top bunk
-    // - Half-hollow railings on upper bunk
+    // 4 Giant Loft Beds (2nd-floor stairs tucked on the WALL side so aisle is completely open!)
     const bedSpots = [
-      { x: -21.5, z: -17, side: 1, label: '西北床' },
-      { x: -21.5, z: 14, side: 1, label: '西南床' },
-      { x: 21.5, z: -17, side: -1, label: '东北床' },
-      { x: 21.5, z: 14, side: -1, label: '东南床' },
+      { x: -34, z: -24, side: 1, label: '西北床' },
+      { x: -34, z: 20, side: 1, label: '西南床' },
+      { x: 34, z: -24, side: -1, label: '东北床' },
+      { x: 34, z: 20, side: -1, label: '东南床' },
     ];
     this.bedSpots = bedSpots;
     this.sniperCycleTimer = 30.0;
     for (const b of bedSpots) {
-      // Desk Surface (y = 4.2m, top = 4.475m), supported by 4 slim corner legs (open underneath & wall-side!)
+      // Desk Surface (y = 4.2m)
       this._addBox(11.5, 0.55, 13, b.x, 4.2, b.z, woodMat);
       for (const ox of [-5.3, 5.3]) {
         for (const oz of [-6.0, 6.0]) {
           this._addBox(0.42, 4.2, 0.42, b.x + ox, 2.1, b.z + oz, metalMat);
         }
       }
-
-      // 4 slim upper posts (y = 4.2 to 10.5)
+      // 4 slim upper posts
       for (const ox of [-5.3, 5.3]) {
         for (const oz of [-6.0, 6.0]) {
           this._addBox(0.36, 6.4, 0.36, b.x + ox, 7.4, b.z + oz, metalMat);
         }
       }
 
-      // Upper Bunk Platform (y = 9.0m, top = 9.275m) WITH STAIR OPENING on inner side!
-      // Outer half (always full length)
-      this._addBox(6.8, 0.55, 13, b.x - b.side * 2.35, 9.0, b.z, metalMat);
-      this._addBox(6.2, 0.65, 12.2, b.x - b.side * 2.35, 9.6, b.z, bedSheetMat);
-      // Inner half: split around stair opening (z: -6.5 to -0.1 solid, -0.1 to +6.5 open for stairs!)
-      this._addBox(4.7, 0.55, 6.4, b.x + b.side * 3.4, 9.0, b.z - 3.3, metalMat);
+      // Upper Bunk Platform: inner/aisle half is FULL LENGTH, wall-side half has stair opening!
+      this._addBox(6.8, 0.55, 13, b.x + b.side * 2.35, 9.0, b.z, metalMat);
+      this._addBox(6.2, 0.65, 12.2, b.x + b.side * 2.35, 9.6, b.z, bedSheetMat);
+      // Wall-side half split around stair opening
+      this._addBox(4.7, 0.55, 6.4, b.x - b.side * 3.4, 9.0, b.z - 3.3, metalMat);
 
-      // Half-hollow Top Guardrails (openings to shoot through!)
+      // Half-hollow Top Guardrails on inner side
       const railX = b.x + b.side * 5.55;
       for (let rz = -5.5; rz <= 5.5; rz += 2.75) {
         this._addBox(0.22, 1.5, 0.22, railX, 10.0, b.z + rz, metalMat);
       }
       this._addBox(0.24, 0.22, 12.2, railX, 10.75, b.z, metalMat);
 
-      // 1st-Floor Hollow Staircase (9 steps, floating treads, walkable space before & after!)
+      // 1st-Floor Hollow Staircase
       const stair1X = b.x + b.side * 7.0;
       for (let step = 0; step < 9; step++) {
         const topY = (step + 1) * 0.48;
-        const sy = topY - 0.12;
-        const sz = b.z + 3.6 - step * 0.85;
-        this._addBox(2.1, 0.24, 0.95, stair1X, sy, sz, metalMat);
+        this._addBox(2.1, 0.24, 0.95, stair1X, topY - 0.12, b.z + 3.6 - step * 0.85, metalMat);
       }
-      // Top landing platform for 1st-floor stairs bridging smoothly onto the desk (y = 4.2, top = 4.475)
       this._addBox(3.4, 0.55, 2.6, b.x + b.side * 6.45, 4.2, b.z - 4.85, woodMat);
 
-      // 2nd-Floor Hollow Staircase on INNER side (10 steps, walkable space before 1st & after last step!)
-      const stair2X = b.x + b.side * 3.4;
+      // 2nd-Floor Hollow Staircase moved to WALL SIDE (-b.side)
+      const stair2X = b.x - b.side * 3.4;
       for (let step = 0; step < 10; step++) {
         const topY = 4.475 + (step + 1) * 0.45;
-        const sy = topY - 0.11;
-        const sz = b.z + 4.3 - step * 0.45;
-        this._addBox(2.1, 0.22, 0.62, stair2X, sy, sz, woodMat);
+        this._addBox(2.1, 0.22, 0.62, stair2X, topY - 0.11, b.z + 4.3 - step * 0.45, woodMat);
       }
 
-      // Camo-Green Sniper Rifle Easter Egg on top of each upper bunk!
-      const sPos = new THREE.Vector3(b.x - b.side * 2.2, 10.45, b.z - 2.0);
+      // Camo-Green Sniper Rifle spawn on upper bunk
+      const sPos = new THREE.Vector3(b.x + b.side * 2.2, 10.45, b.z - 2.0);
       const sMesh = this._buildCamoSniperMesh();
       sMesh.position.copy(sPos);
       this.group.add(sMesh);
       this.snipers.push({ mesh: sMesh, pos: sPos, active: false, respawnTimer: 0, label: b.label });
     }
+
+    // 2 High Sniper Watchtowers / Rooftop Jump Platforms (North & South Mid)
+    const towerSpots = [
+      { x: 0, z: -30, label: '北侧高台天台' },
+      { x: 0, z: 30, label: '南侧高台天台' },
+    ];
+    for (const tw of towerSpots) {
+      // Base pillars & mid-deck (y = 5.5) + top sniper rooftop (y = 11.5)
+      for (const ox of [-3.2, 3.2]) {
+        for (const oz of [-3.2, 3.2]) {
+          this._addBox(0.55, 11.5, 0.55, tw.x + ox, 5.75, tw.z + oz, metalMat);
+        }
+      }
+      this._addBox(7.6, 0.55, 7.6, tw.x, 5.5, tw.z, towerMat);
+      this._addBox(7.2, 0.55, 7.2, tw.x, 11.5, tw.z, towerMat);
+      // Half-height cover walls on rooftop
+      this._addBox(7.2, 1.35, 0.35, tw.x, 12.45, tw.z + (tw.z < 0 ? 3.4 : -3.4), coverMat);
+
+      // Sniper spawn on rooftop!
+      const sPos = new THREE.Vector3(tw.x, 12.35, tw.z);
+      const sMesh = this._buildCamoSniperMesh();
+      sMesh.position.copy(sPos);
+      this.group.add(sMesh);
+      this.snipers.push({ mesh: sMesh, pos: sPos, active: false, respawnTimer: 0, label: tw.label });
+    }
     this.refreshSnipers();
+
+    // Tall Tactical Cover Buildings / Wardrobes / Bookshelves (taller than players!)
+    const covers = [
+      [3.6, 4.4, 7.2, -16, 2.2, -13, darkWoodMat],
+      [3.6, 4.4, 7.2, 16, 2.2, 13, darkWoodMat],
+      [7.2, 4.0, 3.2, -18, 2.0, 14, coverMat],
+      [7.2, 4.0, 3.2, 18, 2.0, -14, coverMat],
+      [4.5, 5.2, 4.5, -18, 2.6, 0, towerMat],
+      [4.5, 5.2, 4.5, 18, 2.6, 0, towerMat],
+      [8.0, 3.6, 2.4, 0, 1.8, -16, coverMat],
+      [8.0, 3.6, 2.4, 0, 1.8, 16, coverMat],
+    ];
+    for (const [w, h, d, x, y, z, m] of covers) {
+      this._addBox(w, h, d, x, y, z, m, true);
+    }
 
     // Giant Central Dorm Table + 4 Stools
     this._addBox(11, 0.7, 7, 0, 4.0, 0, woodMat);
@@ -203,27 +342,47 @@ export class GiantDormArena {
       this._addBox(2.4, 2.3, 2.4, sx, 1.15, sz, darkWoodMat);
     }
 
-    // Giant Water Dispenser
-    this._addBox(3.4, 6.5, 3.4, 30.5, 3.25, -1.5, acMat);
-    const jug = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.3, 1.3, 2.8, 16),
-      new THREE.MeshStandardMaterial({ color: 0x44b8ff, transparent: true, opacity: 0.7, roughness: 0.2 })
-    );
-    jug.position.set(30.5, 7.9, -1.5);
+    // Giant Water Dispenser (pulled away from East wall so gap behind it is 3m+ walkable, jug is SOLID!)
+    this._addBox(3.4, 6.5, 3.4, 46.5, 3.25, -1.5, acMat, true);
+    const jugMat = new THREE.MeshStandardMaterial({ color: 0x44b8ff, transparent: true, opacity: 0.75, roughness: 0.2 });
+    const jug = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.8, 16), jugMat);
+    jug.position.set(46.5, 7.9, -1.5);
+    jug.castShadow = true;
+    jug.receiveShadow = true;
     this.group.add(jug);
+    jug.updateMatrixWorld();
+    this.colliders.push(new THREE.Box3().setFromObject(jug));
+    this.rayMeshes.push(jug);
+
+    // Jump Pads (launch up to towers & upper bunks!)
+    const padCoords = [
+      new THREE.Vector3(-8, 0.15, -28),
+      new THREE.Vector3(8, 0.15, 28),
+      new THREE.Vector3(-24, 0.15, 0),
+      new THREE.Vector3(24, 0.15, 0),
+    ];
+    for (const pos of padCoords) {
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.7, 0.25, 20),
+        new THREE.MeshBasicMaterial({ color: 0x2eff9c })
+      );
+      pad.position.copy(pos);
+      this.group.add(pad);
+      this.jumpPads.push({ mesh: pad, pos: pos.clone(), power: 21.5 });
+    }
 
     // Giant Ceiling Fan
     this.fanGroup = new THREE.Group();
-    this.fanGroup.position.set(0, 20.4, 0);
+    this.fanGroup.position.set(0, 26.2, 0);
     for (let i = 0; i < 3; i++) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 1.4), acMat);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(14, 0.22, 1.8), acMat);
       blade.rotation.y = (i * Math.PI * 2) / 3;
       this.fanGroup.add(blade);
     }
     this.group.add(this.fanGroup);
 
-    // Random Health Packs (active in ALL modes!)
-    for (let i = 0; i < 4; i++) {
+    // Random Health Packs
+    for (let i = 0; i < 6; i++) {
       const mk = new THREE.Group();
       const box = new THREE.Mesh(
         new THREE.BoxGeometry(0.9, 0.65, 0.9),
@@ -238,13 +397,13 @@ export class GiantDormArena {
       this.medkits.push({ mesh: mk, pos, active: true, respawnTimer: 0 });
     }
 
-    // Grenade Supply Pickups (for Limited mode)
+    // Grenade Supply Pickups (hidden in lobby!)
     const pickupCoords = [
       new THREE.Vector3(0, 4.8, 0),
-      new THREE.Vector3(-11, 0.6, 0),
-      new THREE.Vector3(11, 0.6, 0),
-      new THREE.Vector3(0, 0.6, -15),
-      new THREE.Vector3(0, 0.6, 15),
+      new THREE.Vector3(-12, 0.6, 0),
+      new THREE.Vector3(12, 0.6, 0),
+      new THREE.Vector3(0, 0.6, -21),
+      new THREE.Vector3(0, 0.6, 21),
     ];
     for (const pos of pickupCoords) {
       const g = new THREE.Group();
@@ -262,16 +421,64 @@ export class GiantDormArena {
       this.group.add(g);
       this.pickups.push({ mesh: g, pos: pos.clone(), active: true, respawnTimer: 0 });
     }
+
+    // Special Weapon Pickups (RPG, Shotgun, Gatling)
+    const specialSpots = [
+      { pos: new THREE.Vector3(-10, 0.8, -10), kinds: ['rpg', 'shotgun', 'gatling'] },
+      { pos: new THREE.Vector3(10, 0.8, 10), kinds: ['gatling', 'rpg', 'shotgun'] },
+      { pos: new THREE.Vector3(0, 6.3, -30), kinds: ['rpg', 'gatling'] },
+      { pos: new THREE.Vector3(0, 6.3, 30), kinds: ['shotgun', 'rpg'] },
+    ];
+    for (const sp of specialSpots) {
+      const kind = sp.kinds[Math.floor(Math.random() * sp.kinds.length)];
+      const mesh = this._buildSpecialWeaponMesh(kind);
+      mesh.position.copy(sp.pos);
+      this.group.add(mesh);
+      this.weaponPickups.push({ kind, mesh, pos: sp.pos.clone(), active: true, respawnTimer: 0 });
+    }
+
+    // Drivable & Attackable Vehicles (Tank, Jet, Armored Car)
+    const vehDefs = [
+      { id: 'veh_tank', kind: 'tank', label: '重型坦克', pos: new THREE.Vector3(-25, 0, -10), maxHp: 260 },
+      { id: 'veh_jet', kind: 'jet', label: '武装战机', pos: new THREE.Vector3(25, 0, 10), maxHp: 180 },
+      { id: 'veh_apc', kind: 'apc', label: '突击装甲车', pos: new THREE.Vector3(0, 0, -11), maxHp: 220 },
+    ];
+    for (const vd of vehDefs) {
+      const mesh = this.buildVehicleMesh(vd.kind);
+      mesh.position.copy(vd.pos);
+      this.group.add(mesh);
+      this.vehicles.push({
+        id: vd.id,
+        kind: vd.kind,
+        label: vd.label,
+        mesh,
+        spawnPos: vd.pos.clone(),
+        pos: vd.pos.clone(),
+        yaw: 0,
+        hp: vd.maxHp,
+        maxHp: vd.maxHp,
+        occupiedBy: null,
+        respawnTimer: 0,
+      });
+    }
   }
 
   _randomOpenFloorPos() {
     for (let t = 0; t < 20; t++) {
-      const x = (Math.random() - 0.5) * 44;
-      const z = (Math.random() - 0.5) * 38;
-      if (Math.abs(x) < 7 && Math.abs(z) < 5) continue;
+      const x = (Math.random() - 0.5) * 76;
+      const z = (Math.random() - 0.5) * 62;
+      if (Math.abs(x) < 8 && Math.abs(z) < 6) continue;
       return new THREE.Vector3(x, 0.65, z);
     }
     return new THREE.Vector3(0, 0.65, 12);
+  }
+
+  setLobbyMode(inLobby) {
+    for (const pk of this.pickups) pk.mesh.visible = !inLobby && pk.active;
+    for (const sn of this.snipers) sn.mesh.visible = !inLobby && sn.active;
+    for (const wp of this.weaponPickups) wp.mesh.visible = !inLobby && wp.active;
+    for (const mk of this.medkits) mk.mesh.visible = !inLobby && mk.active;
+    for (const vh of this.vehicles) vh.mesh.visible = !inLobby && vh.respawnTimer <= 0;
   }
 
   setPickupsVisible(visible) {
@@ -284,8 +491,8 @@ export class GiantDormArena {
       sn.active = false;
       sn.mesh.visible = false;
     }
-    const indices = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-    const count = Math.random() < 0.5 ? 1 : 2;
+    const indices = this.snipers.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const count = Math.min(this.snipers.length, 2 + (Math.random() < 0.5 ? 1 : 0));
     const labels = [];
     for (let i = 0; i < count; i++) {
       const sn = this.snipers[indices[i]];
@@ -298,8 +505,12 @@ export class GiantDormArena {
     return labels;
   }
 
-  update(dt, time, pickupsEnabled) {
+  update(dt, time, pickupsEnabled, inLobby = false) {
     if (this.fanGroup) this.fanGroup.rotation.y += dt * 2.2;
+    if (inLobby) {
+      this.setLobbyMode(true);
+      return null;
+    }
 
     let sniperRefreshed = null;
     this.sniperCycleTimer -= dt;
@@ -308,8 +519,23 @@ export class GiantDormArena {
     }
     for (const sn of this.snipers) {
       if (sn.active) {
+        sn.mesh.visible = true;
         sn.mesh.rotation.y += dt * 1.4;
         sn.mesh.position.y = sn.pos.y + Math.sin(time * 2.8 + sn.pos.x) * 0.14;
+      }
+    }
+
+    for (const wp of this.weaponPickups) {
+      if (!wp.active) {
+        wp.respawnTimer -= dt;
+        if (wp.respawnTimer <= 0) {
+          wp.active = true;
+          wp.mesh.visible = true;
+        }
+      } else {
+        wp.mesh.visible = true;
+        wp.mesh.rotation.y += dt * 1.5;
+        wp.mesh.position.y = wp.pos.y + Math.sin(time * 2.6 + wp.pos.z) * 0.14;
       }
     }
 
@@ -323,6 +549,7 @@ export class GiantDormArena {
           mk.mesh.visible = true;
         }
       } else {
+        mk.mesh.visible = true;
         mk.mesh.rotation.y += dt * 1.6;
         mk.mesh.position.y = mk.pos.y + Math.sin(time * 3.2 + mk.pos.x) * 0.14;
       }
@@ -339,6 +566,25 @@ export class GiantDormArena {
         pk.mesh.position.y = pk.pos.y + Math.sin(time * 3 + pk.pos.x) * 0.16;
       }
     }
+
+    for (const vh of this.vehicles) {
+      if (vh.respawnTimer > 0) {
+        vh.respawnTimer -= dt;
+        vh.mesh.visible = false;
+        if (vh.respawnTimer <= 0) {
+          vh.hp = vh.maxHp;
+          vh.pos.copy(vh.spawnPos);
+          vh.yaw = 0;
+          vh.occupiedBy = null;
+          vh.mesh.position.copy(vh.pos);
+          vh.mesh.rotation.set(0, 0, 0);
+          vh.mesh.visible = true;
+        }
+      } else {
+        vh.mesh.visible = true;
+      }
+    }
+
     return sniperRefreshed;
   }
 }

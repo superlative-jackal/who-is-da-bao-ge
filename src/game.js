@@ -66,12 +66,17 @@ class DaBaoGeGame {
     this.swordVMs = {};
     this.swordVMLeft = {};
     this.sniperVM = this._buildSniperViewmodel();
+    this.rpgVM = this._buildRpgViewmodel();
+    this.shotgunVM = this._buildShotgunViewmodel();
+    this.gatlingVM = this._buildGatlingViewmodel();
 
     this.lobbyStage = new THREE.Group();
     this.lobbyStage.position.set(0, 4.45, 0);
     this.scene.add(this.lobbyStage);
     this.lobbyHeroMesh = null;
     this.lobbyYaw = 0.25;
+    this.lobbyAutoRotate = true;
+    this.lobbyZoom = 1.0;
     this.isDraggingLobby = false;
     this.lastDragX = 0;
 
@@ -88,8 +93,9 @@ class DaBaoGeGame {
     this.remotePlayers = new Map();
     this.decoys = [];
     this.grenades = [];
+    this.rockets = [];
     this.cameraShake = 0;
-    this.isTPS = false;
+    this.viewMode = 0; // 0: 1st person, 1: 3rd person, 2: 2nd person
 
     this.timeStopped = false;
     this.timeStopHostId = null;
@@ -136,13 +142,51 @@ class DaBaoGeGame {
   _loadKeybinds() {
     const def = {
       forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD',
-      jump: 'Space', dash: 'KeyE', skill: 'KeyR', swap: 'KeyQ', reload: 'KeyF', prone: 'KeyC',
+      jump: 'Space', dash: 'ShiftLeft', skill: 'KeyF', swap: 'KeyQ', reload: 'KeyR', interact: 'KeyE', prone: 'KeyC',
     };
     try {
-      return { ...def, ...JSON.parse(localStorage.getItem('dabao_pc_keys') || '{}') };
+      return { ...def, ...JSON.parse(localStorage.getItem('dabao_pc_keys_v2') || '{}') };
     } catch (_) {
       return def;
     }
+  }
+
+  _buildRpgViewmodel() {
+    const g = new THREE.Group();
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0x4c5e38, roughness: 0.5 }));
+    tube.rotation.x = Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 12), new THREE.MeshStandardMaterial({ color: 0xd9381e, roughness: 0.4 }));
+    head.rotation.x = -Math.PI / 2;
+    head.position.z = -0.44;
+    g.add(tube, head);
+    g.position.set(0.28, -0.25, -0.45);
+    return g;
+  }
+
+  _buildShotgunViewmodel() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.52), new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.6 }));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 10), new THREE.MeshStandardMaterial({ color: 0x1e2430, metalness: 0.7 }));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.03, -0.35);
+    g.add(body, barrel);
+    g.position.set(0.28, -0.24, -0.46);
+    return g;
+  }
+
+  _buildGatlingViewmodel() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.38), new THREE.MeshStandardMaterial({ color: 0x1e2430, metalness: 0.7 }));
+    g.add(body);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x8ea0b8, metalness: 0.85 }));
+      b.rotation.x = Math.PI / 2;
+      b.position.set(Math.cos(a) * 0.035, Math.sin(a) * 0.035, -0.36);
+      g.add(b);
+    }
+    g.position.set(0.3, -0.26, -0.45);
+    return g;
   }
 
   _buildSniperViewmodel() {
@@ -383,8 +427,16 @@ class DaBaoGeGame {
     hn.name = 'HandNade'; hn.position.set(0, 0, 0); hn.scale.setScalar(2.0); hn.visible = false;
     const hs = this._buildSwordViewmodel(hero.colorInt, 1);
     hs.name = 'HandSword'; hs.position.set(0, 0, 0); hs.rotation.set(0.35, 0, 0); hs.scale.setScalar(1.6); hs.visible = false;
+    const hsn = this._buildSniperViewmodel();
+    hsn.name = 'HandSniper'; hsn.position.set(0, 0, -0.15); hsn.scale.setScalar(1.45); hsn.visible = false;
+    const hrpg = this._buildRpgViewmodel();
+    hrpg.name = 'HandRPG'; hrpg.position.set(0, 0, -0.1); hrpg.scale.setScalar(1.45); hrpg.visible = false;
+    const hsh = this._buildShotgunViewmodel();
+    hsh.name = 'HandShotgun'; hsh.position.set(0, 0, -0.1); hsh.scale.setScalar(1.45); hsh.visible = false;
+    const hgt = this._buildGatlingViewmodel();
+    hgt.name = 'HandGatling'; hgt.position.set(0, 0, -0.1); hgt.scale.setScalar(1.45); hgt.visible = false;
 
-    hand.add(hg, hn, hs);
+    hand.add(hg, hn, hs, hsn, hrpg, hsh, hgt);
     group.add(hand);
 
     const shieldSphere = new THREE.Mesh(
@@ -473,8 +525,16 @@ class DaBaoGeGame {
     hn.name = 'HandNade'; hn.position.set(0, 0, 0); hn.scale.setScalar(1.6); hn.visible = false;
     const hs = this._buildSwordViewmodel(hero.colorInt, 1);
     hs.name = 'HandSword'; hs.position.set(0, 0, 0); hs.rotation.set(0.35, 0, 0); hs.scale.setScalar(1.25); hs.visible = false;
+    const hsn = this._buildSniperViewmodel();
+    hsn.name = 'HandSniper'; hsn.position.set(0, 0, -0.12); hsn.scale.setScalar(1.25); hsn.visible = false;
+    const hrpg = this._buildRpgViewmodel();
+    hrpg.name = 'HandRPG'; hrpg.position.set(0, 0, -0.1); hrpg.scale.setScalar(1.25); hrpg.visible = false;
+    const hsh = this._buildShotgunViewmodel();
+    hsh.name = 'HandShotgun'; hsh.position.set(0, 0, -0.1); hsh.scale.setScalar(1.25); hsh.visible = false;
+    const hgt = this._buildGatlingViewmodel();
+    hgt.name = 'HandGatling'; hgt.position.set(0, 0, -0.1); hgt.scale.setScalar(1.25); hgt.visible = false;
 
-    hand.add(hg, hn, hs);
+    hand.add(hg, hn, hs, hsn, hrpg, hsh, hgt);
     group.add(hand);
 
     for (const side of [-1, 1]) {
@@ -672,7 +732,19 @@ class DaBaoGeGame {
       $('chat-input').value = '';
       this._wsSend({ type: 'chat', text: txt });
     });
-    $('btn-pickup-sniper').addEventListener('click', () => this._tryPickupSniper());
+    $('btn-pickup-sniper').addEventListener('click', () => this._tryInteract());
+    $('btn-lobby-pause-rot').addEventListener('click', () => {
+      this.lobbyAutoRotate = !this.lobbyAutoRotate;
+      const btn = $('btn-lobby-pause-rot');
+      btn.textContent = this.lobbyAutoRotate ? '⏸ 暂停旋转' : '▶ 继续旋转';
+      btn.classList.toggle('active', this.lobbyAutoRotate);
+    });
+    $('btn-lobby-zoom-in').addEventListener('click', () => {
+      this.lobbyZoom = Math.min(2.4, this.lobbyZoom + 0.25);
+    });
+    $('btn-lobby-zoom-out').addEventListener('click', () => {
+      this.lobbyZoom = Math.max(0.55, this.lobbyZoom - 0.25);
+    });
     $('radar-box').addEventListener('click', (e) => {
       e.stopPropagation();
       this._toggleTacticalMap();
@@ -690,6 +762,7 @@ class DaBaoGeGame {
     $('wpill-2').addEventListener('click', () => this._switchSlot(2));
     $('wpill-3').addEventListener('click', () => this._switchSlot(3));
     $('wpill-4').addEventListener('click', () => this._switchSlot(4));
+    $('wpill-5').addEventListener('click', () => this._switchSlot(5));
 
     $('btn-hud-menu').addEventListener('click', () => {
       if (document.pointerLockElement) document.exitPointerLock();
@@ -768,12 +841,13 @@ class DaBaoGeGame {
 
     window.addEventListener('mousedown', (e) => {
       if (this.state !== 'playing' || this.touchEnabled || !this.isPointerLocked) return;
+      if (this.viewMode === 2) return; // 2nd person: disallow attack & aim
       if (e.button === 0) {
         this.mouseDown = true;
         this._handlePrimaryAttack(true);
       }
       if (e.button === 2) {
-        if (this.player && (this.player.slot === 1 || this.player.slot === 4)) {
+        if (this.player && !this.player.vehicle && (this.player.slot === 1 || this.player.slot === 4)) {
           this.rightDownAt = performance.now();
           if (!this.isAiming) {
             this.isAiming = true;
@@ -800,6 +874,12 @@ class DaBaoGeGame {
     });
 
     window.addEventListener('wheel', (e) => {
+      if (this.state === 'lobby') {
+        if (e.target === this.renderer.domElement) {
+          this.lobbyZoom = THREE.MathUtils.clamp(this.lobbyZoom - Math.sign(e.deltaY) * 0.14, 0.55, 2.4);
+        }
+        return;
+      }
       if (this.state !== 'playing' || !this.player || this.modeId === 'sword_only') return;
       const next = ((this.player.slot - 1 + (e.deltaY > 0 ? 1 : 2)) % 3) + 1;
       this._switchSlot(next);
@@ -832,9 +912,7 @@ class DaBaoGeGame {
         if (e.code === 'F4') { e.preventDefault(); $('btn-endround').click(); }
       }
       if (e.code === 'KeyV' && !this.touchEnabled && !e.repeat) {
-        this._vDownAt = performance.now();
-        this.isTPS = !this.isTPS;
-        this._applyViewMode();
+        this._toggleView();
       }
       if (this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || this.player?.respawnTimer > 0) return;
       const kb = this.keybinds;
@@ -843,25 +921,18 @@ class DaBaoGeGame {
       if (e.code === kb.skill) this._tryHeroSkill();
       if (e.code === 'KeyB') this._tryFly();
       if (e.code === kb.prone) this._toggleProne();
-      if (e.code === kb.reload) {
-        if (!this._tryPickupSniper()) this._startReload();
-      }
+      if (e.code === kb.reload) this._startReload();
+      if (e.code === (kb.interact || 'KeyE')) this._tryInteract();
       if (e.code === kb.swap && this.modeId !== 'sword_only') this._cycleSlot();
-      if (e.code === 'KeyG' && this.modeId !== 'sword_only') this._throwGrenade();
+      if (e.code === 'KeyG' && this.modeId !== 'sword_only' && this.viewMode !== 2) this._throwGrenade();
       if (e.code === 'Digit1') this._switchSlot(1);
       if (e.code === 'Digit2') this._switchSlot(2);
       if (e.code === 'Digit3') this._switchSlot(3);
       if (e.code === 'Digit4' && this.player?.hasSniper) this._switchSlot(4);
+      if (e.code === 'Digit5' && this.player?.specialWeapon) this._switchSlot(5);
     });
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
-      if (e.code === 'KeyV' && !this.touchEnabled && this._vDownAt) {
-        if (performance.now() - this._vDownAt > 260 && this.isTPS) {
-          this.isTPS = false;
-          this._applyViewMode();
-        }
-        this._vDownAt = 0;
-      }
     });
 
     window.addEventListener('resize', () => {
@@ -947,11 +1018,8 @@ class DaBaoGeGame {
     $('tbtn-tps').addEventListener('touchstart', (e) => {
       e.preventDefault();
       if (this.editingLayout) return;
-      this.isTPS = true;
-      this._applyViewMode();
+      this._toggleView();
     });
-    $('tbtn-tps').addEventListener('touchend', () => { this.isTPS = false; this._applyViewMode(); });
-    $('tbtn-tps').addEventListener('touchcancel', () => { this.isTPS = false; this._applyViewMode(); });
 
     $('tbtn-prone').addEventListener('touchstart', (e) => {
       e.preventDefault();
@@ -1104,7 +1172,7 @@ class DaBaoGeGame {
   _initKeybindEditor() {
     const labels = {
       forward: '向前移动', backward: '向后移动', left: '向左移动', right: '向右移动',
-      jump: '跳跃/二段跳', dash: '冲刺技能', skill: '英雄技能', swap: '切换武器', reload: '换弹/拾取狙击', prone: '趴下动作',
+      jump: '跳跃/二段跳', dash: '冲刺技能', skill: '英雄技能', swap: '切换武器', reload: '手动换弹', interact: '拾取/驾驶载具', prone: '趴下动作',
     };
     let listeningKey = null;
 
@@ -1131,7 +1199,7 @@ class DaBaoGeGame {
       e.preventDefault();
       e.stopPropagation();
       this.keybinds[listeningKey] = e.code;
-      localStorage.setItem('dabao_pc_keys', JSON.stringify(this.keybinds));
+      localStorage.setItem('dabao_pc_keys_v2', JSON.stringify(this.keybinds));
       listeningKey = null;
       renderList();
     }, true);
@@ -1142,7 +1210,7 @@ class DaBaoGeGame {
       $('keybind-modal').classList.remove('hidden');
     });
     $('btn-kb-reset').addEventListener('click', () => {
-      localStorage.removeItem('dabao_pc_keys');
+      localStorage.removeItem('dabao_pc_keys_v2');
       this.keybinds = this._loadKeybinds();
       renderList();
     });
@@ -1304,7 +1372,7 @@ class DaBaoGeGame {
           if (sb) sb.visible = !!msg.shielded;
           const ha = rp.group.getObjectByName('HealAura');
           if (ha) ha.visible = !!msg.healing;
-          this._updateHandWeapon(rp.group, msg.slot || 1);
+          this._updateHandWeapon(rp.group, msg.slot || 1, msg.sw || '');
           if (typeof msg.hp === 'number' && !rp.dead) {
             const diff = Math.round(msg.hp - rp.hp);
             if (diff < 0) {
@@ -1336,11 +1404,11 @@ class DaBaoGeGame {
           const kName = msg.killer === this.myPid ? this.playerName : (killerRp?.name || '玩家');
           const vName = msg.victim === this.myPid ? this.playerName : (victimRp?.name || '玩家');
           this._addKillFeed(kName, vName);
+          const killerHeroId = msg.heroId || (msg.killer === this.myPid ? this.player?.hero?.id : killerRp?.hero?.id);
+          if (killerHeroId) this.audio.playHeroKillLine(killerHeroId, msg.voiceIdx);
           if (msg.killer === this.myPid && this.player) {
             this.player.kills++;
             this.audio.playKill();
-            this.audio.playHeroKillLine(this.player.hero.id, this.player.hero.killLine);
-            this._announce('+1 击杀！', this.player.hero.killLine || `当前击杀: ${this.player.kills}`, this.player.hero.colorHex);
             if (this.format === 'team') {
               let teamK = this.myRole !== 'spectator' ? this.player.kills : 0;
               for (const rp of this.remotePlayers.values()) {
@@ -1636,7 +1704,7 @@ class DaBaoGeGame {
     $('warmup-banner').classList.add('hidden');
     $('btn-endround').textContent = '⏹';
     $('btn-endround').classList.remove('start-ready');
-    this._announce('正式开局！', this.format === 'team' ? '团队2V2五局三胜 · 每局先8杀胜！' : '开始计分 · 率先 10 杀获胜！', '#2eff9c');
+    this._announce('正式开局！', this.format === 'team' ? '团队对抗五局三胜 · 每局先8杀胜！' : '开始计分 · 率先 10 杀获胜！', '#2eff9c');
   }
 
   startMatch(activeNow = true) {
@@ -1654,8 +1722,9 @@ class DaBaoGeGame {
     $('tactical-map-overlay').classList.add('hidden');
     $('btn-free-cursor').classList.remove('active');
     this.mapExpanded = false;
-    this.isTPS = false;
+    this.viewMode = 0;
     this.teamWins = { red: 0, blue: 0 };
+    $('vehicle-hud')?.classList.add('hidden');
     $('scope-overlay').classList.remove('active');
     $('timestop-banner').classList.add('hidden');
     $('warmup-banner').classList.toggle('hidden', this.matchActive || this.myRole === 'spectator');
@@ -1692,8 +1761,8 @@ class DaBaoGeGame {
       gc.innerHTML = '<span><b>左摇杆</b> 移动</span><span><b>👁 视角</b> 长按第三人称</span><span><b>⬆ 跳</b> 跳跃/二段跳</span><span><b>⚡ 冲刺</b> 短距冲刺(5s)</span><span><b>✨ 技能</b> 英雄技能(30s)</span><span><b>🪽 飞</b> 飞行10s(20s)</span><span><b>🔄 切武</b> 切枪/雷/剑/狙</span><span><b>🎯 瞄准</b> 开镜瞄准</span><span><b>🛌 趴下</b> 趴下隐蔽</span>';
     } else {
       const kb = this.keybinds;
-      const fmtK = (c) => c.replace('Key', '').replace('ShiftLeft', 'SHIFT').replace('ShiftRight', 'SHIFT').replace('Space', 'SPACE');
-      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${fmtK(kb.jump)}</b> 跳跃/二段跳</span><span><b>${fmtK(kb.dash)}</b> 冲刺(5s)</span><span><b>${fmtK(kb.skill)}</b> 技能(30s)</span><span><b>B / N</b> 飞行起飞 / 下落</span><span><b>${fmtK(kb.swap)}</b> 切武器</span><span><b>${fmtK(kb.prone)}</b> 趴下</span><span><b>V</b> 点按/长按第三人称</span><span><b>Tab / T</b> 解锁鼠标 / 地图</span>`;
+      const fmtK = (c) => (c || '').replace('Key', '').replace('ShiftLeft', 'SHIFT').replace('ShiftRight', 'SHIFT').replace('Space', 'SPACE');
+      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${fmtK(kb.jump)}</b> 跳跃/二段跳</span><span><b>${fmtK(kb.dash)}</b> 冲刺(5s)</span><span><b>${fmtK(kb.skill)}</b> 技能(30s)</span><span><b>${fmtK(kb.interact || 'KeyE')}</b> 拾取/驾驶</span><span><b>${fmtK(kb.reload)}</b> 换弹</span><span><b>${fmtK(kb.swap)}</b> 切武器</span><span><b>V</b> 1/3/2人称切换</span><span><b>Tab / T</b> 解锁鼠标 / 地图</span>`;
     }
     this._refreshSkillKeyLabels();
     const guideEl = $('controls-guide-overlay');
@@ -1722,7 +1791,7 @@ class DaBaoGeGame {
 
     const hero = HEROES[this.selectedHeroIdx];
     const mode = GAME_MODES[this.modeId];
-    this.isTPS = false;
+    this.viewMode = 0;
 
     const sp = this._getMySpawnPoint();
 
@@ -1763,6 +1832,9 @@ class DaBaoGeGame {
       magSize: 30,
       hasSniper: false,
       sniperAmmo: 0,
+      specialWeapon: null,
+      specialAmmo: 0,
+      vehicle: null,
       reloading: false,
       reloadTimer: 0,
       fireCd: 0,
@@ -1797,7 +1869,11 @@ class DaBaoGeGame {
     this.camera.add(this.swordVMs[hero.id]);
     this.camera.add(this.swordVMLeft[hero.id]);
     this.camera.add(this.sniperVM);
+    this.camera.add(this.rpgVM);
+    this.camera.add(this.shotgunVM);
+    this.camera.add(this.gatlingVM);
     $('wpill-4').classList.add('hidden');
+    $('wpill-5').classList.add('hidden');
     this._switchSlot(this.player.slot);
 
     $('weapon-pills').classList.toggle('hidden', mode.swordOnly);
@@ -1827,24 +1903,28 @@ class DaBaoGeGame {
 
   _cycleSlot() {
     if (!this.player) return;
-    const maxSlot = this.player.hasSniper ? 4 : 3;
-    this._switchSlot((this.player.slot % maxSlot) + 1);
+    const avail = [1, 2, 3];
+    if (this.player.hasSniper) avail.push(4);
+    if (this.player.specialWeapon) avail.push(5);
+    const idx = avail.indexOf(this.player.slot);
+    this._switchSlot(avail[(idx + 1) % avail.length]);
   }
 
   _switchSlot(slot) {
     if (!this.player) return;
-    if (this.modeId === 'sword_only' && slot !== 4) slot = 3;
+    if (this.modeId === 'sword_only' && slot !== 4 && slot !== 5) slot = 3;
     if (slot === 4 && !this.player.hasSniper) slot = 1;
+    if (slot === 5 && !this.player.specialWeapon) slot = 1;
     this.player.slot = slot;
-    if (slot === 2 || slot === 3) {
+    if (slot === 2 || slot === 3 || slot === 5) {
       this.isAiming = false;
       $('scope-overlay').classList.remove('active');
     }
     this.player.reloading = false;
     $('reload-ring').classList.add('hidden');
-    for (let i = 1; i <= 4; i++) $(`wpill-${i}`).classList.toggle('active', slot === i);
+    for (let i = 1; i <= 5; i++) $(`wpill-${i}`)?.classList.toggle('active', slot === i);
     if ($('tbtn-throw')) {
-      $('tbtn-throw').textContent = slot === 1 ? '🔫 开枪' : slot === 2 ? '💣 丢雷' : slot === 3 ? '🗡 挥剑' : '🎯 狙击';
+      $('tbtn-throw').textContent = slot === 1 ? '🔫 开枪' : slot === 2 ? '💣 丢雷' : slot === 3 ? '🗡 挥剑' : slot === 4 ? '🎯 狙击' : '🚀 特武';
     }
     this._applyViewMode();
   }
@@ -1855,11 +1935,32 @@ class DaBaoGeGame {
     if ($('tbtn-prone')) $('tbtn-prone').classList.toggle('active', this.player.isProne);
   }
 
-  _tryPickupSniper() {
+  _tryInteract() {
     const p = this.player;
     if (!p) return false;
+    if (p.vehicle) {
+      p.vehicle.occupiedBy = null;
+      p.vehicle = null;
+      p.pos.y = this._getFloorHeightAt(p.pos.x, p.pos.y + 1, p.pos.z);
+      $('vehicle-hud')?.classList.add('hidden');
+      this._applyViewMode();
+      return true;
+    }
+    for (const vh of this.arena.vehicles) {
+      if (vh.respawnTimer <= 0 && !vh.occupiedBy && p.pos.distanceTo(vh.pos) < 3.8) {
+        vh.occupiedBy = 'me';
+        p.vehicle = vh;
+        p.isProne = false;
+        p.isFlying = false;
+        this.isAiming = false;
+        $('scope-overlay').classList.remove('active');
+        this.audio.playSkill('normal');
+        this._applyViewMode();
+        return true;
+      }
+    }
     for (const sn of this.arena.snipers) {
-      if (sn.active && p.pos.distanceTo(sn.pos) < 2.8) {
+      if (sn.active && p.pos.distanceTo(sn.pos) < 2.9) {
         sn.active = false;
         sn.mesh.visible = false;
         sn.respawnTimer = 25.0;
@@ -1869,6 +1970,23 @@ class DaBaoGeGame {
         this._switchSlot(4);
         this.audio.playSkill('normal');
         this._announce('🎯 获得迷彩绿狙击枪！', '8 发弹药 · 2 枪致命！', '#4dff6a');
+        return true;
+      }
+    }
+    for (const wp of this.arena.weaponPickups) {
+      if (wp.active && p.pos.distanceTo(wp.pos) < 2.9) {
+        wp.active = false;
+        wp.mesh.visible = false;
+        wp.respawnTimer = 20.0;
+        p.specialWeapon = wp.kind;
+        p.specialAmmo = wp.kind === 'rpg' ? 6 : wp.kind === 'shotgun' ? 14 : 80;
+        const label = wp.kind === 'rpg' ? '5火箭' : wp.kind === 'shotgun' ? '5散弹' : '5加特林';
+        const fullLabel = wp.kind === 'rpg' ? '🚀 高爆火箭筒' : wp.kind === 'shotgun' ? '💥 重型散弹枪' : '🔥 加特林机枪';
+        $('wpill-5').textContent = label;
+        $('wpill-5').classList.remove('hidden');
+        this._switchSlot(5);
+        this.audio.playSkill('normal');
+        this._announce(`获得 ${fullLabel}！`, `弹药: ${p.specialAmmo}`, '#ff9a2e');
         return true;
       }
     }
@@ -1900,7 +2018,8 @@ class DaBaoGeGame {
     if (!this.player) return;
     const hId = this.player.hero.id;
     const dual = this.player.dualTimer > 0;
-    const hideFpsVMs = this.isTPS || this.ceremonyActive || this.myRole === 'spectator' || this.player.respawnTimer > 0;
+    const inThirdOrSecond = this.viewMode !== 0 || !!this.player.vehicle;
+    const hideFpsVMs = inThirdOrSecond || this.ceremonyActive || this.myRole === 'spectator' || this.player.respawnTimer > 0;
     for (const h of HEROES) {
       this.gunVMs[h.id].visible = false;
       this.gunVMLeft[h.id].visible = false;
@@ -1914,12 +2033,25 @@ class DaBaoGeGame {
     this.swordVMs[hId].visible = !hideFpsVMs && this.player.slot === 3;
     this.swordVMLeft[hId].visible = !hideFpsVMs && this.player.slot === 3 && dual;
     this.sniperVM.visible = !hideFpsVMs && this.player.slot === 4;
-    if (this.player.tpsModel) this.player.tpsModel.visible = this.isTPS && this.player.respawnTimer <= 0;
+    this.rpgVM.visible = !hideFpsVMs && this.player.slot === 5 && this.player.specialWeapon === 'rpg';
+    this.shotgunVM.visible = !hideFpsVMs && this.player.slot === 5 && this.player.specialWeapon === 'shotgun';
+    this.gatlingVM.visible = !hideFpsVMs && this.player.slot === 5 && this.player.specialWeapon === 'gatling';
+    if (this.player.tpsModel) {
+      this.player.tpsModel.visible = inThirdOrSecond && !this.player.vehicle && this.player.respawnTimer <= 0;
+      this._updateHandWeapon(this.player.tpsModel, this.player.slot, this.player.specialWeapon);
+    }
+    if (this.viewMode === 2) {
+      this.isAiming = false;
+      $('scope-overlay').classList.remove('active');
+    }
+    $('crosshair')?.classList.toggle('hidden', this.viewMode === 2);
   }
 
   _toggleView() {
-    this.isTPS = !this.isTPS;
+    this.viewMode = (this.viewMode + 1) % 3;
     this._applyViewMode();
+    const label = this.viewMode === 0 ? '第一人称' : this.viewMode === 1 ? '第三人称（可攻击）' : '第二人称（仅观赏·禁攻击）';
+    this._addKillFeed('📷 视角', label);
   }
 
   returnToLobby() {
@@ -1944,8 +2076,12 @@ class DaBaoGeGame {
       this.camera.remove(this.swordVMLeft[h.id]);
     }
     this.camera.remove(this.sniperVM);
+    this.camera.remove(this.rpgVM);
+    this.camera.remove(this.shotgunVM);
+    this.camera.remove(this.gatlingVM);
     this.lobbyStage.visible = true;
-    this.arena.setPickupsVisible(false);
+    this.arena.setLobbyMode(true);
+    $('vehicle-hud')?.classList.add('hidden');
     $('game-hud').classList.add('hidden');
     $('spectator-bar').classList.add('hidden');
     $('spectator-chat').classList.add('hidden');
@@ -2176,14 +2312,133 @@ class DaBaoGeGame {
 
   _handlePrimaryAttack(isInitial) {
     const p = this.player;
-    if (!p || this.isTPS || this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || p.respawnTimer > 0) return;
+    if (!p || this.viewMode === 2 || this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || p.respawnTimer > 0) return;
+    if (p.vehicle) {
+      this._fireVehicle();
+      return;
+    }
     if (p.slot === 1 || p.slot === 4) {
       this._fireGun(p.slot === 4);
+    } else if (p.slot === 5) {
+      this._fireSpecialWeapon();
     } else if (p.slot === 2 && isInitial) {
       this._throwGrenade();
     } else if (p.slot === 3 && isInitial) {
       this._swingSword();
     }
+  }
+
+  _fireVehicle() {
+    const p = this.player;
+    const vh = p?.vehicle;
+    if (!vh || p.fireCd > 0) return;
+    const fwd = new THREE.Vector3(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)).normalize();
+    const muzzle = p.pos.clone().add(new THREE.Vector3(0, vh.kind === 'jet' ? 1.2 : 2.0, 0)).addScaledVector(fwd, 2.5);
+    if (vh.kind === 'tank') {
+      p.fireCd = 1.1;
+      this.audio.playRocket();
+      this.cameraShake = Math.max(this.cameraShake, 0.35);
+      this._spawnRocket(muzzle, fwd.multiplyScalar(48), 75, 6.5, 0xff7722);
+    } else if (vh.kind === 'jet') {
+      p.fireCd = 0.22;
+      this.audio.playRocket();
+      this._spawnRocket(muzzle, fwd.multiplyScalar(62), 34, 4.0, 0x2de2ff);
+    } else {
+      // apc heavy mg
+      p.fireCd = 0.12;
+      this.audio.playShot('bastion', false);
+      this._fireRayShot(muzzle, 20, 0xffbe2e, false);
+    }
+  }
+
+  _fireSpecialWeapon() {
+    const p = this.player;
+    if (!p || !p.specialWeapon || p.fireCd > 0) return;
+    if (p.specialAmmo <= 0) {
+      p.specialWeapon = null;
+      $('wpill-5').classList.add('hidden');
+      this._switchSlot(1);
+      return;
+    }
+    const kind = p.specialWeapon;
+    p.specialAmmo--;
+    if (kind === 'rpg') {
+      p.fireCd = 0.95;
+      this.audio.playRocket();
+      const fwd = new THREE.Vector3(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)).normalize();
+      const muzzle = this.camera.position.clone().addScaledVector(fwd, 1.2);
+      this._spawnRocket(muzzle, fwd.multiplyScalar(42), 75, 6.2, 0xff5e2e);
+    } else if (kind === 'shotgun') {
+      p.fireCd = 0.65;
+      this.audio.playShotgun();
+      const muzzle = new THREE.Vector3(0.24, -0.15, -0.75).applyMatrix4(this.camera.matrixWorld);
+      for (let i = 0; i < 6; i++) {
+        const jx = (Math.random() - 0.5) * 0.08;
+        const jy = (Math.random() - 0.5) * 0.08;
+        this._fireRayShot(muzzle, 16, 0xffbe2e, false, jx, jy);
+      }
+    } else {
+      // gatling
+      p.fireCd = 0.065;
+      this.audio.playShot('shadow', false);
+      const muzzle = new THREE.Vector3(0.24, -0.15, -0.75).applyMatrix4(this.camera.matrixWorld);
+      this._fireRayShot(muzzle, 12, 0x2de2ff, false, (Math.random() - 0.5) * 0.025, (Math.random() - 0.5) * 0.025);
+    }
+    if (p.specialAmmo <= 0) {
+      p.specialWeapon = null;
+      $('wpill-5').classList.add('hidden');
+      setTimeout(() => { if (this.player && this.player.slot === 5) this._switchSlot(1); }, 250);
+    }
+  }
+
+  _spawnRocket(pos, vel, dmg, radius, colorInt) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 10, 10),
+      new THREE.MeshBasicMaterial({ color: colorInt })
+    );
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.rockets.push({ mesh, pos: pos.clone(), vel: vel.clone(), dmg, radius, colorInt, life: 3.5 });
+  }
+
+  _fireRayShot(muzzle, dmg, tracerColor, isCrit = false, jx = 0, jy = 0) {
+    this.raycaster.setFromCamera(new THREE.Vector2(jx, jy), this.camera);
+    this.raycaster.far = 140;
+    const wallHits = this.raycaster.intersectObjects(this.arena.rayMeshes, false);
+    const wallDist = wallHits.length > 0 ? wallHits[0].distance : 140;
+    let endPt = this.raycaster.ray.origin.clone().addScaledVector(this.raycaster.ray.direction, wallDist);
+
+    const rayHitsTarget = (basePos, isProneTarget = false) => {
+      const dCam = this.camera.position.distanceTo(basePos);
+      if (dCam >= wallDist) return null;
+      const heights = isProneTarget ? [0.35] : [0.55, 1.15, 1.75];
+      const rad = isProneTarget ? 0.55 : 0.85;
+      for (const hOff of heights) {
+        const pt = new THREE.Vector3(basePos.x, basePos.y + hOff, basePos.z);
+        if (this.raycaster.ray.distanceToPoint(pt) < rad) return pt;
+      }
+      return null;
+    };
+
+    if (this.ai && this.ai.hp > 0) {
+      const hitPt = rayHitsTarget(this.ai.group.position, false);
+      if (hitPt) { this._damageAI(dmg); endPt = hitPt; }
+    }
+    for (const [pid, rp] of this.remotePlayers.entries()) {
+      if (!rp.inMatch) continue;
+      if (this.format === 'team' && rp.team === this.myTeam) continue;
+      const hitPt = rayHitsTarget(rp.group.position, rp.isProne);
+      if (hitPt) {
+        this._wsSend({ type: 'damage', target: pid, amount: dmg });
+        rp.hitFlashTimer = 0.25;
+        this._setHitFlash(rp.group, true);
+        this._flashHitmarker();
+        this.effects.spawnFloatingDamage(hitPt, dmg, isCrit, this.camera);
+        endPt = hitPt;
+        break;
+      }
+    }
+    this.effects.addFlyingTracer(muzzle, endPt, tracerColor);
   }
 
   _fireGun(isSniper = false) {
@@ -2449,9 +2704,8 @@ class DaBaoGeGame {
       this.player.kills++;
       this.ai.deaths++;
       this.audio.playKill();
-      this.audio.playHeroKillLine(this.player.hero.id, this.player.hero.killLine);
+      this.audio.playHeroKillLine(this.player.hero.id);
       this._addKillFeed(this.playerName, `${this.ai.hero.shortName}[AI]`);
-      this._announce('+1 击杀！', this.player.hero.killLine || `${this.player.kills} : ${this.ai.kills}`, this.player.hero.colorHex);
       const winTarget = this.modeId === 'infinite' ? 10 : 3;
       if (this.player.kills >= winTarget) {
         this._triggerVictoryCeremony([
@@ -2489,7 +2743,10 @@ class DaBaoGeGame {
       if (this.matchActive) {
         p.deaths++;
         if (this.playType === 'online' && typeof attacker === 'number') {
-          this._wsSend({ type: 'kill', killer: attacker, victim: this.myPid });
+          const killerRp = this.remotePlayers.get(attacker);
+          const killerHeroId = killerRp?.hero?.id || 'frost';
+          const voiceIdx = Math.floor(Math.random() * 3) + 1;
+          this._wsSend({ type: 'kill', killer: attacker, victim: this.myPid, heroId: killerHeroId, voiceIdx });
         }
       }
       if (this.playType === 'ai' && this.ai) {
@@ -2522,18 +2779,23 @@ class DaBaoGeGame {
     this.ceremonyActive = true;
     this.mouseDown = false;
     this.isAiming = false;
+    if (this.player?.vehicle) {
+      this.player.vehicle.occupiedBy = null;
+      this.player.vehicle = null;
+      $('vehicle-hud')?.classList.add('hidden');
+    }
     $('scope-overlay').classList.remove('active');
     this._applyViewMode();
 
     const sorted = [...rankings].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     const winner = sorted[0];
 
-    // Line up ALL players side-by-side at z=19 with their BACKS facing the portrait (+Z) and fronts facing camera!
+    // Line up ALL players side-by-side at z=39.0 right in front of the South Squad Poster (z=41.8), clear of all obstacles!
     const p = this.player;
     let slotIdx = 0;
     const lineX = [-4.5, -1.5, 1.5, 4.5];
     if (p) {
-      p.pos.set(lineX[slotIdx++ % 4], 0.2, 19);
+      p.pos.set(lineX[slotIdx++ % 4], 0.2, 39.0);
       p.yaw = Math.PI;
       p.bodyYaw = Math.PI;
       p.pitch = 0.15;
@@ -2544,20 +2806,20 @@ class DaBaoGeGame {
     }
     if (this.ai) {
       this.ai.group.visible = true;
-      this.ai.group.position.set(lineX[slotIdx++ % 4], 0.2, 19);
+      this.ai.group.position.set(lineX[slotIdx++ % 4], 0.2, 39.0);
       this.ai.group.rotation.set(0, Math.PI, 0);
       this.ai.group.scale.setScalar(1.0);
     }
     for (const rp of this.remotePlayers.values()) {
       if (!rp.inMatch) continue;
       rp.group.visible = true;
-      rp.group.position.set(lineX[slotIdx++ % 4], 0.2, 19);
+      rp.group.position.set(lineX[slotIdx++ % 4], 0.2, 39.0);
       rp.group.rotation.set(0, Math.PI, 0);
       rp.group.scale.setScalar(1.0);
     }
 
     // Ascend #1 Super Da Bao Ge in front of portrait with golden aura + 100 radial grenades!
-    const topPos = new THREE.Vector3(0, 6.2, 20.5);
+    const topPos = new THREE.Vector3(0, 6.2, 39.8);
     const goldAura = p?.tpsModel.getObjectByName('GoldAura');
     if (winner?.id === 'me' || winner?.name === this.playerName) {
       p.pos.copy(topPos);
@@ -2664,14 +2926,22 @@ class DaBaoGeGame {
     $('gameover-modal').classList.remove('hidden');
   }
 
-  _updateHandWeapon(group, slot) {
+  _updateHandWeapon(group, slot, specialWeapon = '') {
     if (!group) return;
     const hg = group.getObjectByName('HandGun');
     const hn = group.getObjectByName('HandNade');
     const hs = group.getObjectByName('HandSword');
+    const hsn = group.getObjectByName('HandSniper');
+    const hrpg = group.getObjectByName('HandRPG');
+    const hsh = group.getObjectByName('HandShotgun');
+    const hgt = group.getObjectByName('HandGatling');
     if (hg) hg.visible = slot === 1;
     if (hn) hn.visible = slot === 2;
     if (hs) hs.visible = slot === 3;
+    if (hsn) hsn.visible = slot === 4;
+    if (hrpg) hrpg.visible = slot === 5 && specialWeapon === 'rpg';
+    if (hsh) hsh.visible = slot === 5 && specialWeapon === 'shotgun';
+    if (hgt) hgt.visible = slot === 5 && specialWeapon === 'gatling';
   }
 
   _getMoveDir() {
@@ -2760,91 +3030,147 @@ class DaBaoGeGame {
       }
     }
 
-    if (this.mouseDown && !this.isTPS && !this.ceremonyActive && p.respawnTimer <= 0 && this.myRole !== 'spectator') {
-      if (p.slot === 1 || p.slot === 4) this._fireGun(p.slot === 4);
+    if (this.mouseDown && this.viewMode !== 2 && !this.ceremonyActive && p.respawnTimer <= 0 && this.myRole !== 'spectator') {
+      if (p.vehicle) this._fireVehicle();
+      else if (p.slot === 1 || p.slot === 4) this._fireGun(p.slot === 4);
+      else if (p.slot === 5) this._fireSpecialWeapon();
       else if (p.slot === 2) this._throwGrenade();
       else if (p.slot === 3) this._swingSword();
     }
 
     const moveDir = this._getMoveDir();
     p.bodyYaw = p.yaw;
+    const b = this.arena.bounds;
 
-    // 0.75x normal speed, 1.0x holding Longsword, 0.4x when Prone, +35% during Anon Boost!
-    let spd = p.hero.speed * (p.isProne ? 0.4 : p.slot === 3 ? 1.0 : 0.75);
-    if (p.anonBoostTimer > 0) spd *= 1.35;
-    if (p.ghostMode) spd = p.hero.speed * 1.4;
-    if (this.isAiming) spd *= 0.55;
-
-    if (p.dashTimer > 0) {
-      p.dashTimer -= dt;
-      p.vel.x = p.dashDir.x * p.hero.dash.power;
-      p.vel.z = p.dashDir.z * p.hero.dash.power;
-    } else {
-      const accel = p.onGround ? 14 : 7;
-      p.vel.x = THREE.MathUtils.lerp(p.vel.x, moveDir.x * spd, Math.min(1, accel * dt));
-      p.vel.z = THREE.MathUtils.lerp(p.vel.z, moveDir.z * spd, Math.min(1, accel * dt));
-    }
-
-    if (p.ghostMode) {
-      // Ghost mode: fly up (Space) & down (C / ControlLeft / Descend button) & pass through all walls!
-      let vy = 0;
-      if (this.keys['Space']) vy += 11;
-      if (this.keys['KeyC'] || this.keys['ControlLeft']) vy -= 11;
-      p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
-      p.pos.addScaledVector(p.vel, dt);
-      p.pos.y = Math.max(0.2, Math.min(20, p.pos.y));
-    } else if (p.isFlying) {
-      // 5s Flight skill (B up, N down; Space interrupts)
-      let vy = 0;
-      if (this.keys['KeyB']) vy += 9.5;
-      if (this.keys['KeyN']) vy -= 9.5;
-      p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
+    if (p.vehicle) {
+      const vh = p.vehicle;
+      const vSpd = vh.kind === 'jet' ? 18.0 : vh.kind === 'apc' ? 14.5 : 8.2;
+      p.vel.x = THREE.MathUtils.lerp(p.vel.x, moveDir.x * vSpd, Math.min(1, 8 * dt));
+      p.vel.z = THREE.MathUtils.lerp(p.vel.z, moveDir.z * vSpd, Math.min(1, 8 * dt));
+      if (vh.kind === 'jet') {
+        let vy = 0;
+        if (this.keys['Space']) vy += 11;
+        if (this.keys['KeyC'] || this.keys['ControlLeft']) vy -= 11;
+        p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 8 * dt));
+        p.pos.y = THREE.MathUtils.clamp(p.pos.y + p.vel.y * dt, 0.2, b.yMax - 2);
+      } else {
+        p.vel.y -= 24.5 * dt;
+        const ny = p.pos.y + p.vel.y * dt;
+        const fy = this._getFloorHeightAt(p.pos.x, ny, p.pos.z);
+        p.pos.y = Math.max(fy, ny);
+        if (p.pos.y <= fy) { p.vel.y = 0; p.onGround = true; }
+      }
       const nx = p.pos.x + p.vel.x * dt;
-      if (!this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne)) p.pos.x = nx; else p.vel.x = 0;
+      if (!this._collidesAt(nx, p.pos.y, p.pos.z, false)) p.pos.x = nx; else p.vel.x = 0;
       const nz = p.pos.z + p.vel.z * dt;
-      if (!this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne)) p.pos.z = nz; else p.vel.z = 0;
-      const ny = p.pos.y + p.vel.y * dt;
-      const fy = this._getFloorHeightAt(p.pos.x, ny, p.pos.z);
-      p.pos.y = Math.max(fy, Math.min(19.5, ny));
-      p.onGround = p.pos.y <= fy + 0.02;
-      p.jumpsLeft = 2;
-      p.pos.x = Math.max(-32, Math.min(32, p.pos.x));
-      p.pos.z = Math.max(-27, Math.min(27, p.pos.z));
-    } else {
-      p.vel.y -= 24.5 * dt;
-      const nx = p.pos.x + p.vel.x * dt;
-      const canStepX = !this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne) &&
-        !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(nx, p.pos.y, p.pos.z) < p.pos.y - 0.3);
-      if (canStepX) p.pos.x = nx; else p.vel.x = 0;
-      const nz = p.pos.z + p.vel.z * dt;
-      const canStepZ = !this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne) &&
-        !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(p.pos.x, p.pos.y, nz) < p.pos.y - 0.3);
-      if (canStepZ) p.pos.z = nz; else p.vel.z = 0;
+      if (!this._collidesAt(p.pos.x, p.pos.y, nz, false)) p.pos.z = nz; else p.vel.z = 0;
+      p.pos.x = THREE.MathUtils.clamp(p.pos.x, b.xMin + 1.5, b.xMax - 1.5);
+      p.pos.z = THREE.MathUtils.clamp(p.pos.z, b.zMin + 1.5, b.zMax - 1.5);
+      vh.pos.copy(p.pos);
+      vh.yaw = p.yaw;
+      vh.mesh.position.copy(vh.pos);
+      vh.mesh.rotation.y = vh.yaw;
 
-      const prevY = p.pos.y;
-      let nextY = prevY + p.vel.y * dt;
-      // Prevent jumping through stairs/platforms from underneath!
-      if (p.vel.y > 0) {
-        const cr = 0.42;
-        const headH = p.isProne ? 0.75 : 1.72;
-        for (const box of this.arena.colliders) {
-          if (
-            p.pos.x + cr > box.min.x && p.pos.x - cr < box.max.x &&
-            p.pos.z + cr > box.min.z && p.pos.z - cr < box.max.z &&
-            prevY + headH <= box.min.y + 0.18 && nextY + headH > box.min.y
-          ) {
-            nextY = Math.min(nextY, box.min.y - headH);
-            p.vel.y = 0;
+      // APC ram damage against AI
+      if (vh.kind === 'apc' && this.ai && this.ai.hp > 0 && Math.hypot(p.vel.x, p.vel.z) > 6 && p.pos.distanceTo(this.ai.group.position) < 2.8) {
+        this._damageAI(35 * dt * 3);
+      }
+
+      const vhud = $('vehicle-hud');
+      if (vhud) {
+        vhud.textContent = `🚜 驾驶中: ${vh.label} · 左键开火 · 按 E 下车`;
+        vhud.classList.remove('hidden');
+      }
+    } else {
+      $('vehicle-hud')?.classList.add('hidden');
+      // 0.75x normal speed, 1.0x holding Longsword, 0.4x when Prone, +35% during Anon Boost!
+      let spd = p.hero.speed * (p.isProne ? 0.4 : p.slot === 3 ? 1.0 : 0.75);
+      if (p.anonBoostTimer > 0) spd *= 1.35;
+      if (p.ghostMode) spd = p.hero.speed * 1.4;
+      if (this.isAiming) spd *= 0.55;
+
+      if (p.dashTimer > 0) {
+        p.dashTimer -= dt;
+        p.vel.x = p.dashDir.x * p.hero.dash.power;
+        p.vel.z = p.dashDir.z * p.hero.dash.power;
+      } else {
+        const accel = p.onGround ? 14 : 7;
+        p.vel.x = THREE.MathUtils.lerp(p.vel.x, moveDir.x * spd, Math.min(1, accel * dt));
+        p.vel.z = THREE.MathUtils.lerp(p.vel.z, moveDir.z * spd, Math.min(1, accel * dt));
+      }
+
+      if (p.ghostMode) {
+        let vy = 0;
+        if (this.keys['Space']) vy += 11;
+        if (this.keys['KeyC'] || this.keys['ControlLeft']) vy -= 11;
+        p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
+        p.pos.addScaledVector(p.vel, dt);
+        p.pos.y = Math.max(0.2, Math.min(b.yMax, p.pos.y));
+        p.onGround = false;
+        p.jumpsLeft = 2;
+        p.pos.x = Math.max(b.xMin, Math.min(b.xMax, p.pos.x));
+        p.pos.z = Math.max(b.zMin, Math.min(b.zMax, p.pos.z));
+      } else if (p.isFlying) {
+        let vy = 0;
+        if (this.keys['KeyB']) vy += 9.5;
+        if (this.keys['KeyN']) vy -= 9.5;
+        p.vel.y = THREE.MathUtils.lerp(p.vel.y, vy, Math.min(1, 10 * dt));
+        const nx = p.pos.x + p.vel.x * dt;
+        if (!this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne)) p.pos.x = nx; else p.vel.x = 0;
+        const nz = p.pos.z + p.vel.z * dt;
+        if (!this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne)) p.pos.z = nz; else p.vel.z = 0;
+        const ny = p.pos.y + p.vel.y * dt;
+        const fy = this._getFloorHeightAt(p.pos.x, ny, p.pos.z);
+        p.pos.y = Math.max(fy, Math.min(b.yMax, ny));
+        p.onGround = p.pos.y <= fy + 0.02;
+        p.jumpsLeft = 2;
+        p.pos.x = Math.max(b.xMin, Math.min(b.xMax, p.pos.x));
+        p.pos.z = Math.max(b.zMin, Math.min(b.zMax, p.pos.z));
+      } else {
+        p.vel.y -= 24.5 * dt;
+        const nx = p.pos.x + p.vel.x * dt;
+        const canStepX = !this._collidesAt(nx, p.pos.y, p.pos.z, p.isProne) &&
+          !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(nx, p.pos.y, p.pos.z) < p.pos.y - 0.3);
+        if (canStepX) p.pos.x = nx; else p.vel.x = 0;
+        const nz = p.pos.z + p.vel.z * dt;
+        const canStepZ = !this._collidesAt(p.pos.x, p.pos.y, nz, p.isProne) &&
+          !(p.isProne && p.onGround && p.pos.y > 0.1 && this._getFloorHeightAt(p.pos.x, p.pos.y, nz) < p.pos.y - 0.3);
+        if (canStepZ) p.pos.z = nz; else p.vel.z = 0;
+
+        const prevY = p.pos.y;
+        let nextY = prevY + p.vel.y * dt;
+        if (p.vel.y > 0) {
+          const cr = 0.42;
+          const headH = p.isProne ? 0.75 : 1.72;
+          for (const box of this.arena.colliders) {
+            if (
+              p.pos.x + cr > box.min.x && p.pos.x - cr < box.max.x &&
+              p.pos.z + cr > box.min.z && p.pos.z - cr < box.max.z &&
+              prevY + headH <= box.min.y + 0.18 && nextY + headH > box.min.y
+            ) {
+              nextY = Math.min(nextY, box.min.y - headH);
+              p.vel.y = 0;
+            }
+          }
+        }
+        p.pos.y = nextY;
+        const fy = this._getFloorHeightAt(p.pos.x, p.pos.y, p.pos.z);
+        if (p.pos.y <= fy) { p.pos.y = fy; p.vel.y = 0; p.onGround = true; p.jumpsLeft = 2; }
+        else p.onGround = false;
+
+        p.pos.x = Math.max(b.xMin, Math.min(b.xMax, p.pos.x));
+        p.pos.z = Math.max(b.zMin, Math.min(b.zMax, p.pos.z));
+
+        // Jump Pads
+        for (const pad of this.arena.jumpPads) {
+          if (Math.hypot(p.pos.x - pad.pos.x, p.pos.z - pad.pos.z) < 1.8 && Math.abs(p.pos.y - pad.pos.y) < 1.0 && p.vel.y <= 2) {
+            p.vel.y = pad.power;
+            p.onGround = false;
+            p.jumpsLeft = 1;
+            this.audio.playJumpPad();
           }
         }
       }
-      p.pos.y = nextY;
-      const fy = this._getFloorHeightAt(p.pos.x, p.pos.y, p.pos.z);
-      if (p.pos.y <= fy) { p.pos.y = fy; p.vel.y = 0; p.onGround = true; p.jumpsLeft = 2; }
-      else p.onGround = false;
-
-      p.pos.x = Math.max(-32, Math.min(32, p.pos.x));
-      p.pos.z = Math.max(-27, Math.min(27, p.pos.z));
     }
 
     // Random Medkits in ALL modes!
@@ -2873,12 +3199,35 @@ class DaBaoGeGame {
       }
     }
 
-    // Camo Sniper Pickup Prompt
-    let nearSniper = false;
-    for (const sn of this.arena.snipers) {
-      if (sn.active && p.pos.distanceTo(sn.pos) < 2.8) { nearSniper = true; break; }
+    // Interactive Pickup / Vehicle Prompt (E key)
+    let interactPrompt = '';
+    if (!p.vehicle) {
+      for (const vh of this.arena.vehicles) {
+        if (vh.respawnTimer <= 0 && !vh.occupiedBy && p.pos.distanceTo(vh.pos) < 3.8) {
+          interactPrompt = `🚜 驾驶 ${vh.label} (E)`;
+          break;
+        }
+      }
+      if (!interactPrompt) {
+        for (const sn of this.arena.snipers) {
+          if (sn.active && p.pos.distanceTo(sn.pos) < 2.9) { interactPrompt = '🎯 拾取迷彩狙击枪 (E)'; break; }
+        }
+      }
+      if (!interactPrompt) {
+        for (const wp of this.arena.weaponPickups) {
+          if (wp.active && p.pos.distanceTo(wp.pos) < 2.9) {
+            const nm = wp.kind === 'rpg' ? '🚀 高爆火箭筒' : wp.kind === 'shotgun' ? '💥 重型散弹枪' : '🔥 加特林机枪';
+            interactPrompt = `拾取 ${nm} (E)`;
+            break;
+          }
+        }
+      }
     }
-    $('btn-pickup-sniper').classList.toggle('hidden', !nearSniper);
+    const pBtn = $('btn-pickup-sniper');
+    if (pBtn) {
+      pBtn.classList.toggle('hidden', !interactPrompt);
+      if (interactPrompt) pBtn.textContent = interactPrompt;
+    }
 
     // Scope overlay & FOV (3x zoom for Camo Sniper!)
     const scoped = this.isAiming && (p.slot === 1 || p.slot === 4);
@@ -2914,12 +3263,23 @@ class DaBaoGeGame {
     const eyeY = p.isProne ? 0.55 : 1.65;
     const eye = new THREE.Vector3(p.pos.x + sx, p.pos.y + eyeY + sy, p.pos.z);
 
-    if (this.isTPS) {
-      const horiz = Math.cos(p.pitch) * 4.8;
+    if (p.vehicle) {
+      const dist = 7.6;
+      const horiz = Math.cos(p.pitch) * dist;
       this.camera.position.set(
         p.pos.x + Math.sin(p.yaw) * horiz,
-        Math.max(0.5, p.pos.y + 1.8 - Math.sin(p.pitch) * 4.8),
+        Math.max(1.2, p.pos.y + 3.2 - Math.sin(p.pitch) * dist),
         p.pos.z + Math.cos(p.yaw) * horiz
+      );
+      this.camera.lookAt(p.pos.x, p.pos.y + 1.5, p.pos.z);
+    } else if (this.viewMode === 1 || this.viewMode === 2) {
+      const dist = this.viewMode === 2 ? 3.8 : 4.8;
+      const dirSign = this.viewMode === 2 ? -1 : 1;
+      const horiz = Math.cos(p.pitch) * dist;
+      this.camera.position.set(
+        p.pos.x + dirSign * Math.sin(p.yaw) * horiz,
+        Math.max(0.5, p.pos.y + 1.8 - dirSign * Math.sin(p.pitch) * dist),
+        p.pos.z + dirSign * Math.cos(p.yaw) * horiz
       );
       this.camera.lookAt(p.pos.x, p.pos.y + 1.35, p.pos.z);
       p.tpsModel.position.copy(p.pos);
@@ -2930,7 +3290,7 @@ class DaBaoGeGame {
       if (sb) sb.visible = p.invulnTimer > 0 || p.shieldTimer > 0;
       const ha = p.tpsModel.getObjectByName('HealAura');
       if (ha) ha.visible = p.healGlowTimer > 0;
-      this._updateHandWeapon(p.tpsModel, p.slot);
+      this._updateHandWeapon(p.tpsModel, p.slot, p.specialWeapon);
       this._animateCharacterMove(p.tpsModel, Math.hypot(p.vel.x, p.vel.z), dt, p.isProne, p.respawnTimer > 0);
     } else {
       this.camera.position.copy(eye);
@@ -2945,7 +3305,7 @@ class DaBaoGeGame {
         this.netSyncTimer = 0.05;
         this._wsSend({
           type: 'state', x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, bodyYaw: p.bodyYaw,
-          hp: p.hp, kills: p.kills, deaths: p.deaths, slot: p.slot,
+          hp: p.hp, kills: p.kills, deaths: p.deaths, slot: p.slot, sw: p.specialWeapon || '',
           prone: p.isProne, dead: p.respawnTimer > 0,
           invis: p.invisTimer > 0, shielded: p.invulnTimer > 0 || p.shieldTimer > 0,
           healing: p.healGlowTimer > 0,
@@ -3042,6 +3402,55 @@ class DaBaoGeGame {
     }
   }
 
+  _updateRockets(dt) {
+    const b = this.arena.bounds;
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const rk = this.rockets[i];
+      rk.life -= dt;
+      rk.pos.addScaledVector(rk.vel, dt);
+      rk.mesh.position.copy(rk.pos);
+      let explode = rk.life <= 0 || rk.pos.y <= 0.15 ||
+        rk.pos.x < b.xMin || rk.pos.x > b.xMax || rk.pos.z < b.zMin || rk.pos.z > b.zMax;
+      if (!explode) {
+        for (const box of this.arena.colliders) {
+          if (box.containsPoint(rk.pos)) { explode = true; break; }
+        }
+      }
+      if (!explode && this.ai && this.ai.hp > 0 && rk.pos.distanceTo(this.ai.group.position.clone().add(new THREE.Vector3(0, 1.1, 0))) < 1.3) {
+        explode = true;
+      }
+      if (!explode) {
+        for (const rp of this.remotePlayers.values()) {
+          if (rp.inMatch && !rp.dead && rk.pos.distanceTo(rp.group.position.clone().add(new THREE.Vector3(0, 1.1, 0))) < 1.3) {
+            explode = true; break;
+          }
+        }
+      }
+      if (explode) {
+        this.audio.playHugeExplosion();
+        this.effects.addExplosion(rk.pos, rk.colorInt, rk.radius * 0.45);
+        this.cameraShake = Math.max(this.cameraShake, 0.55);
+        if (this.ai && this.ai.hp > 0) {
+          const d = rk.pos.distanceTo(this.ai.group.position);
+          if (d < rk.radius) this._damageAI(rk.dmg * (1 - (d / rk.radius) * 0.45));
+        }
+        for (const [pid, rp] of this.remotePlayers.entries()) {
+          if (!rp.inMatch || rp.dead) continue;
+          if (this.format === 'team' && rp.team === this.myTeam) continue;
+          const d = rk.pos.distanceTo(rp.group.position);
+          if (d < rk.radius) {
+            const amt = rk.dmg * (1 - (d / rk.radius) * 0.45);
+            this._wsSend({ type: 'damage', target: pid, amount: amt });
+            this._flashHitmarker();
+            this.effects.spawnFloatingDamage(rp.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), amt, true, this.camera);
+          }
+        }
+        this.scene.remove(rk.mesh);
+        this.rockets.splice(i, 1);
+      }
+    }
+  }
+
   _updateGrenades(dt) {
     const r = 0.24;
     const restitution = 0.45;
@@ -3068,10 +3477,11 @@ class DaBaoGeGame {
           g.bounces++;
           g.life = 0;
         };
-        if (pos.x > 33 - r) { pos.x = 33 - r; bounceWall('x', -1); break; }
-        if (pos.x < -33 + r) { pos.x = -33 + r; bounceWall('x', 1); break; }
-        if (pos.z > 28 - r) { pos.z = 28 - r; bounceWall('z', -1); break; }
-        if (pos.z < -28 + r) { pos.z = -28 + r; bounceWall('z', 1); break; }
+        const b = this.arena.bounds;
+        if (pos.x > b.xMax - r) { pos.x = b.xMax - r; bounceWall('x', -1); break; }
+        if (pos.x < b.xMin + r) { pos.x = b.xMin + r; bounceWall('x', 1); break; }
+        if (pos.z > b.zMax - r) { pos.z = b.zMax - r; bounceWall('z', -1); break; }
+        if (pos.z < b.zMin + r) { pos.z = b.zMin + r; bounceWall('z', 1); break; }
 
         let hitCollider = false;
         for (const box of this.arena.colliders) {
@@ -3136,7 +3546,7 @@ class DaBaoGeGame {
         hd.className = '';
       }
     }
-    $('hud-ammo-text').textContent = p.slot === 4 ? `🎯 ${p.sniperAmmo}` : mode.swordOnly ? '🗡' : mode.infinite ? '🔫 ∞' : `🔫 ${p.ammo}`;
+    $('hud-ammo-text').textContent = p.slot === 4 ? `🎯 ${p.sniperAmmo}` : p.slot === 5 ? `🚀 ${p.specialAmmo}` : mode.swordOnly ? '🗡' : mode.infinite ? '🔫 ∞' : `🔫 ${p.ammo}`;
     $('hud-nade-text').textContent = mode.swordOnly ? '' : mode.infinite ? '💣 ∞' : `💣 ${p.grenades}`;
     this._drawRadar();
     $('hud-heat-text').classList.toggle('hidden', !p.nadeOverheated);
@@ -3419,10 +3829,10 @@ class DaBaoGeGame {
     const w = canvas.width, h = canvas.height;
     const pad = 26, mapW = w - pad * 2, mapH = h - pad * 2;
     const toMap = (wx, wz) => [
-      pad + ((wx + 33) / 66) * mapW,
-      pad + ((wz + 28) / 56) * mapH,
+      pad + ((wx + 52) / 104) * mapW,
+      pad + ((wz + 43) / 86) * mapH,
     ];
-    const scaleX = mapW / 66, scaleZ = mapH / 56;
+    const scaleX = mapW / 104, scaleZ = mapH / 86;
 
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#070d1b';
@@ -3431,11 +3841,11 @@ class DaBaoGeGame {
     // Arena floor & grid
     ctx.strokeStyle = 'rgba(45, 226, 255, 0.08)';
     ctx.lineWidth = 1;
-    for (let gx = -30; gx <= 30; gx += 6) {
+    for (let gx = -48; gx <= 48; gx += 8) {
       const [x] = toMap(gx, 0);
       ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, h - pad); ctx.stroke();
     }
-    for (let gz = -24; gz <= 24; gz += 6) {
+    for (let gz = -40; gz <= 40; gz += 8) {
       const [, y] = toMap(0, gz);
       ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
     }
@@ -3482,7 +3892,7 @@ class DaBaoGeGame {
     ctx.fillText('中央餐桌', w / 2, h / 2 + 4);
 
     // Water Dispenser
-    const [wx, wz] = toMap(28.8, -3.2);
+    const [wx, wz] = toMap(44.8, -3.2);
     ctx.fillStyle = 'rgba(68, 184, 255, 0.35)';
     ctx.fillRect(wx, wz, 3.4 * scaleX, 3.4 * scaleZ);
 
@@ -3577,7 +3987,7 @@ class DaBaoGeGame {
     }
 
     if (!this.timeStopped) {
-      const refreshedBeds = this.arena.update(dt, this.elapsed, !GAME_MODES[this.modeId].infinite && !GAME_MODES[this.modeId].swordOnly);
+      const refreshedBeds = this.arena.update(dt, this.elapsed, !GAME_MODES[this.modeId].infinite && !GAME_MODES[this.modeId].swordOnly, this.state === 'lobby');
       if (refreshedBeds && this.state === 'playing') {
         const txt = `🎯 迷彩狙击枪已刷新在【${refreshedBeds.join(' / ')}】，快去争夺！（8发）`;
         this._announce('🎯 狙击枪刷新！', `位置：${refreshedBeds.join(' / ')} · 8发弹药`, '#4dff6a');
@@ -3585,19 +3995,21 @@ class DaBaoGeGame {
           this._wsSend({ type: 'announce', text: txt });
         }
       }
+      this._updateRockets(dt);
       this.effects.update(dt);
     }
 
     if (this.state === 'lobby') {
-      this.lobbyYaw += dt * 0.35;
+      if (this.lobbyAutoRotate && !this.isDraggingLobby) this.lobbyYaw += dt * 0.35;
       if (this.lobbyHeroMesh) this.lobbyHeroMesh.rotation.y = this.lobbyYaw;
-      this.camera.position.set(0, 6.4, 4.7);
-      this.camera.lookAt(0, 5.5, 0);
+      const dist = 4.7 / this.lobbyZoom;
+      this.camera.position.set(0, 5.95 + (this.lobbyZoom - 1) * 0.22, dist);
+      this.camera.lookAt(0, 5.5 + (this.lobbyZoom - 1) * 0.16, 0);
     } else if (this.state === 'playing' && this.player) {
       const p = this.player;
       if (this.ceremonyActive) {
-        this.camera.position.set(0, 3.8, 12.5);
-        this.camera.lookAt(0, 4.2, 23);
+        this.camera.position.set(0, 4.8, 34.4);
+        this.camera.lookAt(0, 6.8, 41.0);
         this._updateGrenades(dt);
       } else if (this.myRole === 'spectator') {
         const fighters = [...this.remotePlayers.values()].filter((r) => r.inMatch);

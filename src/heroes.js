@@ -12,7 +12,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '极寒短距滑步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '局部时停', desc: '使身边 11 米内（约1/8场地）敌人时停 5 秒，自身可自由移动攻击（30秒冷却）。', cooldown: 30.0 },
-    killLine: '赞神降临，全场冻结！',
+    killLines: [
+      '赞神降临，全场冻结！',
+      '306宿舍的规矩，由我来定！',
+      '时间暂停，胜负已分！',
+    ],
+    voiceFiles: ['./assets/voices/frost_1.mp3', './assets/voices/frost_2.mp3', './assets/voices/frost_3.mp3'],
   },
   {
     id: 'bastion',
@@ -27,7 +32,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '重甲短距冲撞', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '光学隐身 + 假替身', desc: '隐身 5 秒（受到攻击立即现身）并在原地留下假替身（一碰即碎，30秒冷却）。', cooldown: 30.0 },
-    killLine: '铁壁突袭，真假难辨！',
+    killLines: [
+      '铁壁突袭，真假难辨！',
+      '想破我的防？下辈子吧！',
+      '光学隐身，背后偷袭成功！',
+    ],
+    voiceFiles: ['./assets/voices/bastion_1.mp3', './assets/voices/bastion_2.mp3', './assets/voices/bastion_3.mp3'],
   },
   {
     id: 'shadow',
@@ -42,7 +52,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '暗影短距瞬步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '爆裂雷阵', desc: '朝四面八方扔出 20 个手雷立即爆炸，正中一个即击杀，自己不受伤害（30秒冷却）。', cooldown: 30.0 },
-    killLine: '艺术就是爆炸！',
+    killLines: [
+      '艺术就是爆炸！',
+      '20颗手雷糊脸，谁顶得住啊！',
+      '双影瞬步，一击必杀！',
+    ],
+    voiceFiles: ['./assets/voices/shadow_1.mp3', './assets/voices/shadow_2.mp3', './assets/voices/shadow_3.mp3'],
   },
   {
     id: 'volt',
@@ -57,7 +72,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '量子短距跃迁', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '免伤量子护盾', desc: '开启 5 秒绝对免伤护盾，免疫一切伤害（30秒冷却）。', cooldown: 30.0 },
-    killLine: '量子护盾已验证，零伤收割！',
+    killLines: [
+      '量子护盾已验证，零伤收割！',
+      '算法已算出你的走位，再见！',
+      '绝对防御开启，随便打！',
+    ],
+    voiceFiles: ['./assets/voices/volt_1.mp3', './assets/voices/volt_2.mp3', './assets/voices/volt_3.mp3'],
   },
   {
     id: 'sakiko',
@@ -72,7 +92,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '假面瞬步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '月光悲鸣曲', desc: '展开11m月光领域5秒：敌人减速并持续扣血，自身立即回血40点（30秒冷却）。', cooldown: 30.0 },
-    killLine: '忘却一切吧，这就是 Ave Mujica 的舞台！',
+    killLines: [
+      '忘却一切吧，这就是 Ave Mujica 的舞台！',
+      '你这家伙，满脑子都只想着自己呢。',
+      '祝你幸福，再见了。',
+    ],
+    voiceFiles: ['./assets/voices/sakiko_1.mp3', './assets/voices/sakiko_2.mp3', './assets/voices/sakiko_3.mp3'],
   },
   {
     id: 'anon',
@@ -87,7 +112,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: 'C位闪亮滑步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 42 },
     skill: { name: 'C位应援暴走', desc: '释放10m粉红吉他音浪(45伤害+击退)并获得6秒移速+35%与双倍射速（30秒冷却）。', cooldown: 30.0 },
-    killLine: '哼哼，这就是 C 位千早爱音的实力啦！',
+    killLines: [
+      '哼哼，这就是 C 位千早爱音的实力啦！',
+      '全员集合！大家都在看我呢！',
+      '果然还是得靠我千早爱音来Carry全场！',
+    ],
+    voiceFiles: ['./assets/voices/anon_1.mp3', './assets/voices/anon_2.mp3', './assets/voices/anon_3.mp3'],
   },
   {
     id: 'tomori',
@@ -102,7 +132,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '企鹅小步快跑', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '一辈子的呐喊', desc: '10m声波冻结敌人2.5秒，并贴上创可贴立即回复60点生命（30秒冷却）。', cooldown: 30.0 },
-    killLine: '我想把这份一辈子的呐喊，传达给你！',
+    killLines: [
+      '我想把这份一辈子的呐喊，传达给你！',
+      '迷茫着也要前进，这就是我们的歌！',
+      '谢谢你……一直陪在我身边。',
+    ],
+    voiceFiles: ['./assets/voices/tomori_1.mp3', './assets/voices/tomori_2.mp3', './assets/voices/tomori_3.mp3'],
   },
   {
     id: 'soyo',
@@ -117,7 +152,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '优雅贝斯撤步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '沉重贝斯壁垒', desc: '开启5秒免伤护盾，同时释放8m重低音震波造成35点伤害（30秒冷却）。', cooldown: 30.0 },
-    killLine: '为什么要做出这种事呢……太沉重了。',
+    killLines: [
+      '为什么要做出这种事呢……太沉重了。',
+      '我已经……不会再迷茫了。',
+      '大家一起奏响最棒的乐章吧。',
+    ],
+    voiceFiles: ['./assets/voices/soyo_1.mp3', './assets/voices/soyo_2.mp3', './assets/voices/soyo_3.mp3'],
   },
   {
     id: 'mutsumi',
@@ -132,7 +172,12 @@ export const HEROES = [
     jumpForce: 10.5,
     dash: { name: '无言影步', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 40 },
     skill: { name: '静谧人偶替身', desc: '隐身5秒(受击现身)并在原地留下高爆黄瓜替身（30秒冷却）。', cooldown: 30.0 },
-    killLine: '……黄瓜，很好吃。',
+    killLines: [
+      '……黄瓜，很好吃。',
+      '……我已经，不知道该说什么了。',
+      '……太好了，大家还在。',
+    ],
+    voiceFiles: ['./assets/voices/mutsumi_1.mp3', './assets/voices/mutsumi_2.mp3', './assets/voices/mutsumi_3.mp3'],
   },
   {
     id: 'raana',
@@ -147,7 +192,12 @@ export const HEROES = [
     jumpForce: 11.0,
     dash: { name: '野猫飞跃', desc: '短距高速冲刺（5秒冷却）。', cooldown: 5.0, power: 42 },
     skill: { name: '抹茶猫猫乱舞', desc: '朝前方扇形区域发出高爆音刃(45点范围伤害)并立即刷新冲刺冷却（30秒冷却）。', cooldown: 30.0 },
-    killLine: '抹茶芭菲！有趣的女人！',
+    killLines: [
+      '抹茶芭菲！有趣的女人！',
+      '喵呜~ 再来一次，再来一次！',
+      '吉他，真好玩！',
+    ],
+    voiceFiles: ['./assets/voices/raana_1.mp3', './assets/voices/raana_2.mp3', './assets/voices/raana_3.mp3'],
   },
 ];
 

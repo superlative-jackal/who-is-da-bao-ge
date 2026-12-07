@@ -6,6 +6,8 @@ export class SoundEngine {
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.noiseBuffer = null;
+    this.voiceCache = new Map();
+    this.activeVoiceEl = null;
   }
 
   ensure() {
@@ -323,48 +325,60 @@ export class SoundEngine {
     osc.stop(t + p.dur + 0.02);
   }
 
-  playHeroKillLine(heroId, quote) {
+  playHeroKillLine(heroId, voiceIdx = null) {
+    this.ensure();
+    const idx = (typeof voiceIdx === 'number' && voiceIdx >= 1 && voiceIdx <= 3)
+      ? voiceIdx
+      : (Math.floor(Math.random() * 3) + 1);
+    const url = `./assets/voices/${heroId}_${idx}.mp3`;
+    try {
+      if (this.activeVoiceEl) {
+        this.activeVoiceEl.pause();
+        this.activeVoiceEl.currentTime = 0;
+      }
+      let audio = this.voiceCache.get(url);
+      if (!audio) {
+        audio = new Audio(url);
+        audio.preload = 'auto';
+        this.voiceCache.set(url, audio);
+      } else {
+        audio.currentTime = 0;
+      }
+      audio.volume = 0.92;
+      this.activeVoiceEl = audio;
+      audio.play().catch(() => {});
+    } catch (_) {}
+  }
+
+  playRocket() {
     this.ensure();
     const t = this.ctx.currentTime;
-    const chords = {
-      sakiko:  [392.0, 466.16, 587.33], // Gm noble chord
-      anon:    [523.25, 659.25, 783.99], // C major bright guitar
-      tomori:  [440.0, 523.25, 659.25], // Am emotional
-      soyo:    [261.63, 329.63, 392.0], // Warm low bass chord
-      mutsumi: [329.63, 392.0, 493.88], // Em quiet
-      raana:   [587.33, 739.99, 880.0], // D major playful
-    };
-    const notes = chords[heroId] || [440, 554.37, 659.25];
-    notes.forEach((freq, i) => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t + i * 0.05);
-      g.gain.setValueAtTime(0.14, t + i * 0.05);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.35);
-      osc.connect(g).connect(this.master);
-      osc.start(t + i * 0.05);
-      osc.stop(t + i * 0.05 + 0.37);
-    });
-    if (quote && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(quote);
-        u.lang = 'zh-CN';
-        const voiceTuning = {
-          sakiko: { pitch: 1.25, rate: 1.05 },
-          anon: { pitch: 1.45, rate: 1.15 },
-          tomori: { pitch: 1.35, rate: 0.95 },
-          soyo: { pitch: 1.15, rate: 0.98 },
-          mutsumi: { pitch: 1.10, rate: 0.90 },
-          raana: { pitch: 1.55, rate: 1.20 },
-        };
-        const vt = voiceTuning[heroId] || { pitch: 1.0, rate: 1.1 };
-        u.pitch = vt.pitch;
-        u.rate = vt.rate;
-        u.volume = 0.85;
-        window.speechSynthesis.speak(u);
-      } catch (_) {}
-    }
+    this._noiseBurst(t, 0.32, 700, 'bandpass', 0.34);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(65, t + 0.30);
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.33);
+  }
+
+  playShotgun() {
+    this.ensure();
+    const t = this.ctx.currentTime;
+    this._noiseBurst(t, 0.22, 1100, 'lowpass', 0.42);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(210, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.21);
   }
 }
