@@ -1747,6 +1747,7 @@ class DaBaoGeGame {
     if (!this.player) return;
     const hId = this.player.hero.id;
     const dual = this.player.dualTimer > 0;
+    const hideFpsVMs = this.isTPS || this.ceremonyActive || this.myRole === 'spectator' || this.player.respawnTimer > 0;
     for (const h of HEROES) {
       this.gunVMs[h.id].visible = false;
       this.gunVMLeft[h.id].visible = false;
@@ -1754,13 +1755,13 @@ class DaBaoGeGame {
       this.swordVMs[h.id].visible = false;
       this.swordVMLeft[h.id].visible = false;
     }
-    this.gunVMs[hId].visible = !this.isTPS && this.player.slot === 1;
-    this.gunVMLeft[hId].visible = !this.isTPS && this.player.slot === 1 && dual;
-    this.grenadeVMs[hId].visible = !this.isTPS && this.player.slot === 2;
-    this.swordVMs[hId].visible = !this.isTPS && this.player.slot === 3;
-    this.swordVMLeft[hId].visible = !this.isTPS && this.player.slot === 3 && dual;
-    this.sniperVM.visible = !this.isTPS && this.player.slot === 4;
-    if (this.player.tpsModel) this.player.tpsModel.visible = this.isTPS;
+    this.gunVMs[hId].visible = !hideFpsVMs && this.player.slot === 1;
+    this.gunVMLeft[hId].visible = !hideFpsVMs && this.player.slot === 1 && dual;
+    this.grenadeVMs[hId].visible = !hideFpsVMs && this.player.slot === 2;
+    this.swordVMs[hId].visible = !hideFpsVMs && this.player.slot === 3;
+    this.swordVMLeft[hId].visible = !hideFpsVMs && this.player.slot === 3 && dual;
+    this.sniperVM.visible = !hideFpsVMs && this.player.slot === 4;
+    if (this.player.tpsModel) this.player.tpsModel.visible = this.isTPS && this.player.respawnTimer <= 0;
   }
 
   _toggleView() {
@@ -2267,6 +2268,7 @@ class DaBaoGeGame {
       p.killerId = attacker;
       this.isAiming = false;
       $('scope-overlay').classList.remove('active');
+      this._applyViewMode();
       const kName = attacker === 'ai' ? `${this.ai?.hero.shortName}[AI]` : (this.remotePlayers.get(attacker)?.name || '对手');
       this._announce('💀 已阵亡', `正在旁观击杀者 ${kName} · 5 秒后复活`, '#ff2e88');
     }
@@ -2278,20 +2280,37 @@ class DaBaoGeGame {
     this.mouseDown = false;
     this.isAiming = false;
     $('scope-overlay').classList.remove('active');
+    this._applyViewMode();
 
     const sorted = [...rankings].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     const winner = sorted[0];
 
-    // Line up all players side-by-side at z=19 facing the 4-person Squad Portrait (z=27.8)
+    // Line up ALL players side-by-side at z=19 with their BACKS facing the portrait (+Z) and fronts facing camera!
     const p = this.player;
+    let slotIdx = 0;
+    const lineX = [-4.5, -1.5, 1.5, 4.5];
     if (p) {
-      p.pos.set(-3, 0.2, 19);
+      p.pos.set(lineX[slotIdx++ % 4], 0.2, 19);
       p.yaw = Math.PI;
       p.bodyYaw = Math.PI;
       p.pitch = 0.15;
       p.tpsModel.visible = true;
       p.tpsModel.position.copy(p.pos);
-      p.tpsModel.rotation.set(0, 0, 0);
+      p.tpsModel.rotation.set(0, Math.PI, 0);
+      p.tpsModel.scale.setScalar(1.0);
+    }
+    if (this.ai) {
+      this.ai.group.visible = true;
+      this.ai.group.position.set(lineX[slotIdx++ % 4], 0.2, 19);
+      this.ai.group.rotation.set(0, Math.PI, 0);
+      this.ai.group.scale.setScalar(1.0);
+    }
+    for (const rp of this.remotePlayers.values()) {
+      if (!rp.inMatch) continue;
+      rp.group.visible = true;
+      rp.group.position.set(lineX[slotIdx++ % 4], 0.2, 19);
+      rp.group.rotation.set(0, Math.PI, 0);
+      rp.group.scale.setScalar(1.0);
     }
 
     // Ascend #1 Super Da Bao Ge in front of portrait with golden aura + 100 radial grenades!
