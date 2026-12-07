@@ -290,4 +290,81 @@ export class SoundEngine {
     this._noiseBurst(t, 0.65, 480, 'lowpass', 0.55);
     this._noiseBurst(t + 0.06, 0.45, 1400, 'bandpass', 0.25);
   }
+
+  playHeroHurt(heroId) {
+    this.ensure();
+    const t = this.ctx.currentTime;
+    const profiles = {
+      sakiko:  { f0: 520, f1: 310, type: 'triangle', dur: 0.14, formant: 1350 }, // Sharp noble piano-like gasp
+      anon:    { f0: 660, f1: 420, type: 'sine',     dur: 0.13, formant: 1750 }, // High bright anime yelp
+      tomori:  { f0: 580, f1: 360, type: 'sine',     dur: 0.16, formant: 1450 }, // Soft tremulous cry
+      soyo:    { f0: 410, f1: 220, type: 'triangle', dur: 0.15, formant: 1050 }, // Low composed bass sigh
+      mutsumi: { f0: 460, f1: 290, type: 'sine',     dur: 0.10, formant: 1150 }, // Quiet short breath
+      raana:   { f0: 760, f1: 520, type: 'triangle', dur: 0.11, formant: 1950 }, // Cat-like high chirp
+      frost:   { f0: 320, f1: 160, type: 'sawtooth', dur: 0.12, formant: 900  },
+      bastion: { f0: 190, f1: 95,  type: 'square',   dur: 0.14, formant: 650  },
+      shadow:  { f0: 280, f1: 140, type: 'triangle', dur: 0.11, formant: 1100 },
+      volt:    { f0: 390, f1: 210, type: 'sine',     dur: 0.12, formant: 1500 },
+    };
+    const p = profiles[heroId] || profiles.frost;
+    const osc = this.ctx.createOscillator();
+    const flt = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = p.type;
+    osc.frequency.setValueAtTime(p.f0, t);
+    osc.frequency.exponentialRampToValueAtTime(p.f1, t + p.dur);
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(p.formant, t);
+    flt.Q.setValueAtTime(3.2, t);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
+    osc.connect(flt).connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + p.dur + 0.02);
+  }
+
+  playHeroKillLine(heroId, quote) {
+    this.ensure();
+    const t = this.ctx.currentTime;
+    const chords = {
+      sakiko:  [392.0, 466.16, 587.33], // Gm noble chord
+      anon:    [523.25, 659.25, 783.99], // C major bright guitar
+      tomori:  [440.0, 523.25, 659.25], // Am emotional
+      soyo:    [261.63, 329.63, 392.0], // Warm low bass chord
+      mutsumi: [329.63, 392.0, 493.88], // Em quiet
+      raana:   [587.33, 739.99, 880.0], // D major playful
+    };
+    const notes = chords[heroId] || [440, 554.37, 659.25];
+    notes.forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t + i * 0.05);
+      g.gain.setValueAtTime(0.14, t + i * 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.35);
+      osc.connect(g).connect(this.master);
+      osc.start(t + i * 0.05);
+      osc.stop(t + i * 0.05 + 0.37);
+    });
+    if (quote && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(quote);
+        u.lang = 'zh-CN';
+        const voiceTuning = {
+          sakiko: { pitch: 1.25, rate: 1.05 },
+          anon: { pitch: 1.45, rate: 1.15 },
+          tomori: { pitch: 1.35, rate: 0.95 },
+          soyo: { pitch: 1.15, rate: 0.98 },
+          mutsumi: { pitch: 1.10, rate: 0.90 },
+          raana: { pitch: 1.55, rate: 1.20 },
+        };
+        const vt = voiceTuning[heroId] || { pitch: 1.0, rate: 1.1 };
+        u.pitch = vt.pitch;
+        u.rate = vt.rate;
+        u.volume = 0.85;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+  }
 }

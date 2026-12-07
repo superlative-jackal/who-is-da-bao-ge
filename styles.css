@@ -92,7 +92,7 @@ html, body {
 .hc-name { font-size: 14px; font-weight: 800; }
 .hc-sub { font-size: 11px; color: var(--muted); }
 
-.stage-spacer { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0; }
+.stage-spacer { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; padding: 6px 0; }
 .stage-hint { background: rgba(0,0,0,0.55); padding: 6px 14px; border-radius: 20px; font-size: 12px; color: var(--muted); }
 .squad-badge {
   pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 12px;
@@ -380,7 +380,7 @@ html, body {
 }
 
 #global-announce-banner {
-  position: absolute; top: 20%; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
   background: rgba(255, 46, 136, 0.85); border: 2px solid #fff;
   color: #fff; font-size: 20px; font-weight: 900; padding: 8px 24px; border-radius: 12px;
   box-shadow: 0 0 26px rgba(255, 46, 136, 0.65); z-index: 30;
@@ -622,6 +622,7 @@ html, body {
 .pc-sk-item.on-cd strong { color: #ffbe3c; }
 .pc-sk-item.active-fx strong { color: #2de2ff; }
 .t-btn.fly { width: 46px; height: 46px; background: rgba(45, 226, 255, 0.28); border-color: var(--cyan); font-size: 11px; }
+.stage-spacer { align-self: end !important; justify-content: flex-end !important; }
 
 #controls-guide-overlay {
   position: fixed; inset: 0; z-index: 90; background: rgba(5, 8, 18, 0.56);

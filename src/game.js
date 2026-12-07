@@ -123,6 +123,7 @@ class DaBaoGeGame {
     this.elapsed = 0;
 
     this._loadHeroAssets();
+    this.arena.setPickupsVisible(false);
     this._initUI();
     this._initTouchControls();
     this._initLayoutEditor();
@@ -135,7 +136,7 @@ class DaBaoGeGame {
   _loadKeybinds() {
     const def = {
       forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD',
-      jump: 'Space', dash: 'KeyE', skill: 'KeyR', swap: 'KeyQ', reload: 'KeyF', prone: 'KeyX',
+      jump: 'Space', dash: 'KeyE', skill: 'KeyR', swap: 'KeyQ', reload: 'KeyF', prone: 'KeyC',
     };
     try {
       return { ...def, ...JSON.parse(localStorage.getItem('dabao_pc_keys') || '{}') };
@@ -374,7 +375,7 @@ class DaBaoGeGame {
   _attachHeroAttachments(group, hero) {
     const hand = new THREE.Group();
     hand.name = 'HandWeapon';
-    hand.position.set(0.45, 1.45, 0.36);
+    hand.position.set(-0.42, 1.32, 0.28);
 
     const hg = this._buildGunViewmodel(hero.colorInt, 1);
     hg.name = 'HandGun'; hg.position.set(0, 0, 0); hg.scale.setScalar(1.65);
@@ -461,10 +462,10 @@ class DaBaoGeGame {
     coreHead.position.set(0, 1.66, -0.12);
     group.add(coreHead);
 
-    // 3rd-person Held Weapon (visible to all other players!)
+    // 3rd-person Held Weapon (Right hand: -X when facing +Z!)
     const hand = new THREE.Group();
     hand.name = 'HandWeapon';
-    hand.position.set(0.36, 1.10, 0.28);
+    hand.position.set(-0.36, 1.10, 0.28);
 
     const hg = this._buildGunViewmodel(hero.colorInt, 1);
     hg.name = 'HandGun'; hg.position.set(0, 0, 0); hg.scale.setScalar(1.3);
@@ -477,15 +478,17 @@ class DaBaoGeGame {
     group.add(hand);
 
     for (const side of [-1, 1]) {
+      const legGrp = new THREE.Group();
+      legGrp.name = side < 0 ? 'LegR' : 'LegL';
+      legGrp.position.set(side * 0.15, 0.72, 0);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.72, 12), pantsMat);
-      leg.position.set(side * 0.15, 0.38, 0);
-      group.add(leg);
+      leg.position.set(0, -0.34, 0);
       const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.26), bootMat);
-      boot.position.set(side * 0.15, 0.055, 0.04);
-      group.add(boot);
+      boot.position.set(0, -0.665, 0.04);
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.024, 0.27), neonMat);
-      sole.position.set(side * 0.15, 0.012, 0.04);
-      group.add(sole);
+      sole.position.set(0, -0.708, 0.04);
+      legGrp.add(leg, boot, sole);
+      group.add(legGrp);
     }
 
     // Invincibility / Shield Bubble (hidden by default)
@@ -828,8 +831,10 @@ class DaBaoGeGame {
         if (e.code === 'F3') { e.preventDefault(); $('btn-announce').click(); }
         if (e.code === 'F4') { e.preventDefault(); $('btn-endround').click(); }
       }
-      if (e.code === 'KeyC' && !this.touchEnabled) {
-        if (!this.isTPS) { this.isTPS = true; this._applyViewMode(); }
+      if (e.code === 'KeyV' && !this.touchEnabled && !e.repeat) {
+        this._vDownAt = performance.now();
+        this.isTPS = !this.isTPS;
+        this._applyViewMode();
       }
       if (this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || this.player?.respawnTimer > 0) return;
       const kb = this.keybinds;
@@ -850,9 +855,12 @@ class DaBaoGeGame {
     });
     window.addEventListener('keyup', (e) => {
       this.keys[e.code] = false;
-      if (e.code === 'KeyC' && !this.touchEnabled && this.isTPS) {
-        this.isTPS = false;
-        this._applyViewMode();
+      if (e.code === 'KeyV' && !this.touchEnabled && this._vDownAt) {
+        if (performance.now() - this._vDownAt > 260 && this.isTPS) {
+          this.isTPS = false;
+          this._applyViewMode();
+        }
+        this._vDownAt = 0;
       }
     });
 
@@ -1278,6 +1286,9 @@ class DaBaoGeGame {
         const rp = this.remotePlayers.get(msg.from);
         if (rp) {
           if (!rp.inMatch) { rp.inMatch = true; this.scene.add(rp.group); }
+          const dx = msg.x - rp.group.position.x, dz = msg.z - rp.group.position.z;
+          rp._lastMoveSpeed = Math.min(14, Math.hypot(dx, dz) * 18);
+          rp._moveDecay = 0.14;
           rp.group.position.set(msg.x, msg.y, msg.z);
           rp.group.rotation.y = (msg.bodyYaw ?? msg.yaw) + Math.PI;
           const wasDead = !!rp.dead;
@@ -1328,7 +1339,8 @@ class DaBaoGeGame {
           if (msg.killer === this.myPid && this.player) {
             this.player.kills++;
             this.audio.playKill();
-            this._announce('+1 击杀！', `当前击杀: ${this.player.kills}`, '#2eff9c');
+            this.audio.playHeroKillLine(this.player.hero.id, this.player.hero.killLine);
+            this._announce('+1 击杀！', this.player.hero.killLine || `当前击杀: ${this.player.kills}`, this.player.hero.colorHex);
             if (this.format === 'team') {
               let teamK = this.myRole !== 'spectator' ? this.player.kills : 0;
               for (const rp of this.remotePlayers.values()) {
@@ -1361,6 +1373,50 @@ class DaBaoGeGame {
 
   _wsSend(obj) {
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj));
+  }
+
+  _animateCharacterMove(group, speed, dt, isProne = false, isDead = false) {
+    if (!group) return;
+    if (!group.userData._animInit) {
+      group.userData._animInit = true;
+      group.userData.walkPhase = 0;
+      const bones = {};
+      group.traverse((o) => {
+        if (o.isBone && o.name) {
+          if (o.name === '右腕' || o.name === '左腕' || o.name === '右足' || o.name === '左足') {
+            bones[o.name] = o;
+          }
+        }
+      });
+      group.userData.bones = bones;
+      group.userData.legL = group.getObjectByName('LegL');
+      group.userData.legR = group.getObjectByName('LegR');
+      group.userData.hand = group.getObjectByName('HandWeapon');
+    }
+    const { bones, legL, legR, hand } = group.userData;
+    const moving = speed > 0.35 && !isProne && !isDead;
+    if (moving) {
+      group.userData.walkPhase += dt * (4.5 + Math.min(12, speed) * 0.65);
+    }
+    const sw = moving ? Math.sin(group.userData.walkPhase) * 0.65 : 0;
+    const lerpK = Math.min(1, 14 * dt);
+
+    if (bones['右足']) bones['右足'].rotation.x = THREE.MathUtils.lerp(bones['右足'].rotation.x, sw, lerpK);
+    if (bones['左足']) bones['左足'].rotation.x = THREE.MathUtils.lerp(bones['左足'].rotation.x, -sw, lerpK);
+    if (bones['右腕']) {
+      bones['右腕'].rotation.x = THREE.MathUtils.lerp(bones['右腕'].rotation.x, -sw * 0.85, lerpK);
+      bones['右腕'].rotation.z = THREE.MathUtils.lerp(bones['右腕'].rotation.z, 0.42, lerpK);
+    }
+    if (bones['左腕']) {
+      bones['左腕'].rotation.x = THREE.MathUtils.lerp(bones['左腕'].rotation.x, sw * 0.85, lerpK);
+      bones['左腕'].rotation.z = THREE.MathUtils.lerp(bones['左腕'].rotation.z, -0.42, lerpK);
+    }
+    if (legL) legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, -sw, lerpK);
+    if (legR) legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, sw, lerpK);
+    if (hand) {
+      hand.rotation.x = THREE.MathUtils.lerp(hand.rotation.x, -sw * 0.45, lerpK);
+      hand.position.y = THREE.MathUtils.lerp(hand.position.y, 1.32 + (moving ? Math.abs(Math.cos(group.userData.walkPhase)) * 0.08 : 0), lerpK);
+    }
   }
 
   _cloneHeroModel(heroId, team = null) {
@@ -1637,7 +1693,7 @@ class DaBaoGeGame {
     } else {
       const kb = this.keybinds;
       const fmtK = (c) => c.replace('Key', '').replace('ShiftLeft', 'SHIFT').replace('ShiftRight', 'SHIFT').replace('Space', 'SPACE');
-      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${fmtK(kb.jump)}</b> 跳跃/二段跳</span><span><b>${fmtK(kb.dash)}</b> 冲刺(5s)</span><span><b>${fmtK(kb.skill)}</b> 技能(30s)</span><span><b>B / N</b> 飞行起飞 / 下落</span><span><b>${fmtK(kb.swap)}</b> 切武器</span><span><b>${fmtK(kb.prone)}</b> 趴下</span><span><b>长按 C</b> 第三人称</span><span><b>Tab / T</b> 解锁鼠标 / 地图</span>`;
+      gc.innerHTML = `<span><b>${kb.forward}/${kb.backward}/${kb.left}/${kb.right}</b> 移动</span><span><b>${fmtK(kb.jump)}</b> 跳跃/二段跳</span><span><b>${fmtK(kb.dash)}</b> 冲刺(5s)</span><span><b>${fmtK(kb.skill)}</b> 技能(30s)</span><span><b>B / N</b> 飞行起飞 / 下落</span><span><b>${fmtK(kb.swap)}</b> 切武器</span><span><b>${fmtK(kb.prone)}</b> 趴下</span><span><b>V</b> 点按/长按第三人称</span><span><b>Tab / T</b> 解锁鼠标 / 地图</span>`;
     }
     this._refreshSkillKeyLabels();
     const guideEl = $('controls-guide-overlay');
@@ -1889,6 +1945,7 @@ class DaBaoGeGame {
     }
     this.camera.remove(this.sniperVM);
     this.lobbyStage.visible = true;
+    this.arena.setPickupsVisible(false);
     $('game-hud').classList.add('hidden');
     $('spectator-bar').classList.add('hidden');
     $('spectator-chat').classList.add('hidden');
@@ -2119,7 +2176,7 @@ class DaBaoGeGame {
 
   _handlePrimaryAttack(isInitial) {
     const p = this.player;
-    if (!p || this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || p.respawnTimer > 0) return;
+    if (!p || this.isTPS || this._isPlayerFrozen() || this.ceremonyActive || this.myRole === 'spectator' || p.respawnTimer > 0) return;
     if (p.slot === 1 || p.slot === 4) {
       this._fireGun(p.slot === 4);
     } else if (p.slot === 2 && isInitial) {
@@ -2385,14 +2442,16 @@ class DaBaoGeGame {
     this.ai.hpDeltaTimer = 1.4;
     this.ai.hp = Math.max(0, this.ai.hp - dmg);
     this.audio.playHit(false);
+    this.audio.playHeroHurt(this.ai.hero.id);
     this._flashHitmarker();
     this.effects.spawnFloatingDamage(this.ai.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)), dmg, dmg >= 45, this.camera);
     if (this.ai.hp <= 0) {
       this.player.kills++;
       this.ai.deaths++;
       this.audio.playKill();
+      this.audio.playHeroKillLine(this.player.hero.id, this.player.hero.killLine);
       this._addKillFeed(this.playerName, `${this.ai.hero.shortName}[AI]`);
-      this._announce('+1 击杀！', `${this.player.kills} : ${this.ai.kills}`, '#2eff9c');
+      this._announce('+1 击杀！', this.player.hero.killLine || `${this.player.kills} : ${this.ai.kills}`, this.player.hero.colorHex);
       const winTarget = this.modeId === 'infinite' ? 10 : 3;
       if (this.player.kills >= winTarget) {
         this._triggerVictoryCeremony([
@@ -2421,6 +2480,7 @@ class DaBaoGeGame {
     p.hpDeltaTimer = 1.4;
     p.hp = Math.max(0, p.hp - dmg);
     this._showSelfFloat(dInt, false);
+    this.audio.playHeroHurt(p.hero.id);
     const vig = $('damage-vignette');
     vig.classList.add('active');
     setTimeout(() => vig.classList.remove('active'), 180);
@@ -2700,7 +2760,7 @@ class DaBaoGeGame {
       }
     }
 
-    if (this.mouseDown && !this.ceremonyActive && p.respawnTimer <= 0 && this.myRole !== 'spectator') {
+    if (this.mouseDown && !this.isTPS && !this.ceremonyActive && p.respawnTimer <= 0 && this.myRole !== 'spectator') {
       if (p.slot === 1 || p.slot === 4) this._fireGun(p.slot === 4);
       else if (p.slot === 2) this._throwGrenade();
       else if (p.slot === 3) this._swingSword();
@@ -2855,9 +2915,13 @@ class DaBaoGeGame {
     const eye = new THREE.Vector3(p.pos.x + sx, p.pos.y + eyeY + sy, p.pos.z);
 
     if (this.isTPS) {
-      const back = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
-      this.camera.position.copy(eye).addScaledVector(back, 4.2);
-      this.camera.position.y += 0.7;
+      const horiz = Math.cos(p.pitch) * 4.8;
+      this.camera.position.set(
+        p.pos.x + Math.sin(p.yaw) * horiz,
+        Math.max(0.5, p.pos.y + 1.8 - Math.sin(p.pitch) * 4.8),
+        p.pos.z + Math.cos(p.yaw) * horiz
+      );
+      this.camera.lookAt(p.pos.x, p.pos.y + 1.35, p.pos.z);
       p.tpsModel.position.copy(p.pos);
       p.tpsModel.rotation.y = p.bodyYaw + Math.PI;
       p.tpsModel.rotation.x = p.isProne ? -1.35 : 0;
@@ -2867,12 +2931,13 @@ class DaBaoGeGame {
       const ha = p.tpsModel.getObjectByName('HealAura');
       if (ha) ha.visible = p.healGlowTimer > 0;
       this._updateHandWeapon(p.tpsModel, p.slot);
+      this._animateCharacterMove(p.tpsModel, Math.hypot(p.vel.x, p.vel.z), dt, p.isProne, p.respawnTimer > 0);
     } else {
       this.camera.position.copy(eye);
+      this.camera.rotation.order = 'YXZ';
+      this.camera.rotation.y = p.yaw;
+      this.camera.rotation.x = p.pitch;
     }
-    this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = p.yaw;
-    this.camera.rotation.x = p.pitch;
 
     if (this.playType === 'online') {
       this.netSyncTimer -= dt;
@@ -2951,6 +3016,7 @@ class DaBaoGeGame {
     if (!this._collidesAt(tx, ai.group.position.y, ai.group.position.z)) ai.group.position.x = tx;
     const tz = ai.group.position.z + (nz * fwd + sz) * spd * dt;
     if (!this._collidesAt(ai.group.position.x, ai.group.position.y, tz)) ai.group.position.z = tz;
+    this._animateCharacterMove(ai.group, spd * Math.hypot(fwd, 0.85), dt, false, ai.downTimer > 0);
 
     ai.actionTimer -= dt;
     if (ai.actionTimer <= 0) {
@@ -3606,6 +3672,11 @@ class DaBaoGeGame {
       }
       for (const rp of this.remotePlayers.values()) {
         if (rp.hpDeltaTimer > 0) rp.hpDeltaTimer = Math.max(0, rp.hpDeltaTimer - dt);
+        if (rp._moveDecay > 0) {
+          rp._moveDecay = Math.max(0, rp._moveDecay - dt);
+          if (rp._moveDecay === 0) rp._lastMoveSpeed = 0;
+        }
+        if (rp.inMatch) this._animateCharacterMove(rp.group, rp._lastMoveSpeed || 0, dt, rp.isProne, rp.dead);
         if (rp.hitFlashTimer > 0) {
           rp.hitFlashTimer = Math.max(0, rp.hitFlashTimer - dt);
           this._setHitFlash(rp.group, rp.hitFlashTimer > 0);
