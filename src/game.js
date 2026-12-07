@@ -3,6 +3,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { MMDLoader } from 'three/addons/loaders/MMDLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 import { HEROES, GAME_MODES, DIFFICULTIES } from './heroes.js';
 import { GiantDormArena } from './dorm_arena.js';
@@ -312,10 +314,40 @@ class DaBaoGeGame {
 
   _loadHeroAssets() {
     const texLoader = new THREE.TextureLoader();
+    const mmdLoader = new MMDLoader();
     for (const h of HEROES) {
-      const tex = texLoader.load(h.cutout);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.heroModels[h.id] = this._buildPhoto3DHero(h, tex);
+      if (h.pmxPath) {
+        const placeholder = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.36, 1.8, 16),
+          new THREE.MeshStandardMaterial({ color: h.colorInt, emissive: h.colorInt, emissiveIntensity: 0.4, transparent: true, opacity: 0.7 })
+        );
+        body.position.y = 0.9;
+        placeholder.add(body);
+        this._attachHeroAttachments(placeholder, h);
+        this.heroModels[h.id] = placeholder;
+
+        mmdLoader.load(h.pmxPath, (mesh) => {
+          const box = new THREE.Box3().setFromObject(mesh);
+          const hSize = Math.max(0.1, box.max.y - box.min.y);
+          const sc = 2.55 / hSize;
+          mesh.scale.setScalar(sc);
+          mesh.position.y = -box.min.y * sc;
+          const pmxGroup = new THREE.Group();
+          pmxGroup.add(mesh);
+          this._attachHeroAttachments(pmxGroup, h);
+          this.heroModels[h.id] = pmxGroup;
+          if (this.state === 'lobby' && HEROES[this.selectedHeroIdx]?.id === h.id) {
+            this._selectHero(this.selectedHeroIdx);
+          }
+        }, undefined, (err) => {
+          console.warn('PMX load failed for', h.id, err);
+        });
+      } else {
+        const tex = texLoader.load(h.cutout);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        this.heroModels[h.id] = this._buildPhoto3DHero(h, tex);
+      }
       this.gunVMs[h.id] = this._buildGunViewmodel(h.colorInt, 1);
       this.gunVMLeft[h.id] = this._buildGunViewmodel(h.colorInt, -1);
       this.grenadeVMs[h.id] = this._buildGrenadeViewmodel(h.colorInt);
@@ -337,6 +369,48 @@ class DaBaoGeGame {
     this.lobbyRing.rotation.x = -Math.PI / 2;
     this.lobbyRing.position.y = 0.02;
     this.lobbyStage.add(this.lobbyRing);
+  }
+
+  _attachHeroAttachments(group, hero) {
+    const hand = new THREE.Group();
+    hand.name = 'HandWeapon';
+    hand.position.set(0.45, 1.45, 0.36);
+
+    const hg = this._buildGunViewmodel(hero.colorInt, 1);
+    hg.name = 'HandGun'; hg.position.set(0, 0, 0); hg.scale.setScalar(1.65);
+    const hn = this._buildGrenadeViewmodel(hero.colorInt);
+    hn.name = 'HandNade'; hn.position.set(0, 0, 0); hn.scale.setScalar(2.0); hn.visible = false;
+    const hs = this._buildSwordViewmodel(hero.colorInt, 1);
+    hs.name = 'HandSword'; hs.position.set(0, 0, 0); hs.rotation.set(0.35, 0, 0); hs.scale.setScalar(1.6); hs.visible = false;
+
+    hand.add(hg, hn, hs);
+    group.add(hand);
+
+    const shieldSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.5, 20, 16),
+      new THREE.MeshBasicMaterial({ color: hero.colorInt, wireframe: true, transparent: true, opacity: 0.45 })
+    );
+    shieldSphere.name = 'ShieldBubble';
+    shieldSphere.position.y = 1.35;
+    shieldSphere.visible = false;
+    group.add(shieldSphere);
+
+    const goldAura = new THREE.Group();
+    goldAura.name = 'GoldAura';
+    const goldRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.25, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd447, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    goldRing.rotation.x = -Math.PI / 2;
+    goldRing.position.y = 0.05;
+    const goldLight = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.15, 2.8, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd447, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    goldLight.position.y = 1.4;
+    goldAura.add(goldRing, goldLight);
+    goldAura.visible = false;
+    group.add(goldAura);
   }
 
   _buildPhoto3DHero(hero, cutoutTex) {
@@ -1290,12 +1364,22 @@ class DaBaoGeGame {
   }
 
   _cloneHeroModel(heroId, team = null) {
-    const group = this.heroModels[heroId].clone();
+    const src = this.heroModels[heroId];
+    const group = SkeletonUtils.clone(src);
+    const cloneMat = (m) => {
+      const c = m.clone();
+      if (c.uniforms) {
+        c.uniforms = THREE.UniformsUtils.clone(c.uniforms);
+        if (c.uniforms.diffuse?.value) c.userData = { ...c.userData, origDiffuse: c.uniforms.diffuse.value.clone() };
+        if (c.uniforms.emissive?.value) c.userData = { ...c.userData, origEmissiveU: c.uniforms.emissive.value.clone() };
+      }
+      if (c.color) c.userData = { ...c.userData, origColor: c.color.getHex() };
+      if (c.emissive) c.userData = { ...c.userData, origEmissive: c.emissive.getHex() };
+      return c;
+    };
     group.traverse((o) => {
       if (o.isMesh && o.material) {
-        o.material = o.material.clone();
-        if (o.material.color) o.userData.origColor = o.material.color.getHex();
-        if (o.material.emissive) o.userData.origEmissive = o.material.emissive.getHex();
+        o.material = Array.isArray(o.material) ? o.material.map(cloneMat) : cloneMat(o.material);
       }
     });
     if (this.format === 'team' && (team === 'red' || team === 'blue')) {
@@ -1328,14 +1412,25 @@ class DaBaoGeGame {
 
   _setHitFlash(group, active) {
     if (!group) return;
+    const applyMat = (m) => {
+      if (!m) return;
+      if (m.uniforms) {
+        if (m.uniforms.diffuse?.value) {
+          if (active) m.uniforms.diffuse.value.setRGB(1, 0.15, 0.15);
+          else if (m.userData?.origDiffuse) m.uniforms.diffuse.value.copy(m.userData.origDiffuse);
+        }
+        if (m.uniforms.emissive?.value) {
+          if (active) m.uniforms.emissive.value.setRGB(0.8, 0.05, 0.05);
+          else if (m.userData?.origEmissiveU) m.uniforms.emissive.value.copy(m.userData.origEmissiveU);
+        }
+      }
+      if (m.color) m.color.setHex(active ? 0xff2222 : (m.userData?.origColor ?? 0xffffff));
+      if (m.emissive) m.emissive.setHex(active ? 0xff1111 : (m.userData?.origEmissive ?? 0x000000));
+    };
     group.traverse((o) => {
-      if (o.isMesh && o.material && o.name !== 'ShieldBubble' && o.name !== 'TeamRing' && o.name !== 'GoldAura') {
-        if (o.material.color) {
-          o.material.color.setHex(active ? 0xff2222 : (o.userData.origColor ?? 0xffffff));
-        }
-        if (o.material.emissive) {
-          o.material.emissive.setHex(active ? 0xff1111 : (o.userData.origEmissive ?? 0x000000));
-        }
+      if (o.isMesh && o.material && o.name !== 'ShieldBubble' && o.name !== 'TeamRing' && o.name !== 'GoldAura' && o.name !== 'HealAura') {
+        if (Array.isArray(o.material)) o.material.forEach(applyMat);
+        else applyMat(o.material);
       }
     });
   }
@@ -1402,8 +1497,8 @@ class DaBaoGeGame {
     $('skill-e-desc').textContent = h.skill.desc;
 
     if (this.lobbyHeroMesh) this.lobbyStage.remove(this.lobbyHeroMesh);
-    this.lobbyHeroMesh = this.heroModels[h.id].clone();
-    this.lobbyHeroMesh.scale.setScalar(1.45);
+    this.lobbyHeroMesh = SkeletonUtils.clone(this.heroModels[h.id]);
+    this.lobbyHeroMesh.scale.setScalar(h.pmxPath ? 1.15 : 1.45);
     this.lobbyStage.add(this.lobbyHeroMesh);
     if (this.lobbyRing) this.lobbyRing.material.color.setHex(h.colorInt);
 
@@ -1603,6 +1698,8 @@ class DaBaoGeGame {
       dualTimer: 0,
       shieldTimer: 0,
       frostSkillTimer: 0,
+      anonBoostTimer: 0,
+      sakikoDomainTimer: 0,
       nadeHeat: 0,
       nadeOverheated: false,
       ghostMode: false,
@@ -1922,6 +2019,92 @@ class DaBaoGeGame {
       // 5s damage-immune shield
       p.shieldTimer = 5.0;
       this._announce('绝对免伤护盾！', '5 秒内免疫一切伤害！', '#2eff9c');
+    } else if (id === 'sakiko') {
+      // Oblivionis: Moonlight Domain (heal 40 + 11m AoE dmg/slow)
+      p.sakikoDomainTimer = 5.0;
+      const prevHp = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + 40);
+      const healed = Math.max(0, Math.round(p.hp - prevHp));
+      if (healed > 0) {
+        p.healGlowTimer = 0.7; p.hpDelta = healed; p.hpDeltaTimer = 1.4;
+        this._showSelfFloat(healed, true);
+      }
+      this.effects.addShockwave(p.pos, 0x7b8cff, 11, 0.7);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 11) {
+        this.ai.freezeTimer = 2.0;
+        this._damageAI(38);
+      }
+      for (const [pid, rp] of this.remotePlayers.entries()) {
+        if (rp.inMatch && !(this.format === 'team' && rp.team === this.myTeam) && rp.group.position.distanceTo(p.pos) <= 11) {
+          this._wsSend({ type: 'damage', target: pid, amount: 38 });
+        }
+      }
+      this._announce('🎹 月光悲鸣曲！', '11m 月光领域震慑敌人 + 回复40生命！', '#7b8cff');
+    } else if (id === 'anon') {
+      // Anon: 10m Pink Guitar Shockwave (45 dmg) + 6s Speed & Dual Firepower
+      p.anonBoostTimer = 6.0;
+      p.dualTimer = 6.0;
+      this._applyViewMode();
+      this.effects.addShockwave(p.pos, 0xff7eb6, 10, 0.55);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 10) {
+        this._damageAI(45);
+      }
+      for (const [pid, rp] of this.remotePlayers.entries()) {
+        if (rp.inMatch && !(this.format === 'team' && rp.team === this.myTeam) && rp.group.position.distanceTo(p.pos) <= 10) {
+          this._wsSend({ type: 'damage', target: pid, amount: 45 });
+        }
+      }
+      this._announce('🎸 C位应援暴走！', '10m 音浪冲击 + 6秒移速与双倍射速！', '#ff7eb6');
+    } else if (id === 'tomori') {
+      // Tomori: 10m Sonic Freeze (2.5s) + Band-aid Heal 60 HP
+      const prevHp = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + 60);
+      const healed = Math.max(0, Math.round(p.hp - prevHp));
+      if (healed > 0) {
+        p.healGlowTimer = 0.9; p.hpDelta = healed; p.hpDeltaTimer = 1.4;
+        this._showSelfFloat(healed, true);
+      }
+      this.effects.addShockwave(p.pos, 0x78b8ff, 10, 0.6);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 10) this.ai.freezeTimer = 2.5;
+      if (this.playType === 'online') this._wsSend({ type: 'local_timestop', x: p.pos.x, y: p.pos.y, z: p.pos.z });
+      this._announce('🎤 一辈子的呐喊！', '10m 声波控场 + 创可贴回复 60 生命！', '#78b8ff');
+    } else if (id === 'soyo') {
+      // Soyo: 5s Shield + 8m Bass Shockwave (35 dmg)
+      p.shieldTimer = 5.0;
+      this.effects.addShockwave(p.pos, 0xe8c56b, 8, 0.55);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 8) this._damageAI(35);
+      for (const [pid, rp] of this.remotePlayers.entries()) {
+        if (rp.inMatch && !(this.format === 'team' && rp.team === this.myTeam) && rp.group.position.distanceTo(p.pos) <= 8) {
+          this._wsSend({ type: 'damage', target: pid, amount: 35 });
+        }
+      }
+      this._announce('🎸 沉重贝斯壁垒！', '5 秒免伤护盾 + 8m 重低音震荡！', '#e8c56b');
+    } else if (id === 'mutsumi') {
+      // Mutsumi (Mortis): 5s Invis + Explosive Cucumber Decoy
+      p.invisTimer = 5.0;
+      const decoyId = Math.random().toString(36).slice(2);
+      const dGroup = this._cloneHeroModel(id);
+      dGroup.position.copy(p.pos);
+      dGroup.rotation.y = p.yaw + Math.PI;
+      this.scene.add(dGroup);
+      this.decoys.push({ id: decoyId, group: dGroup, life: 10.0, explosive: true });
+      if (this.playType === 'online') {
+        this._wsSend({ type: 'decoy_spawn', decoyId, hero: id, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw });
+      }
+      this._announce('🥒 静谧人偶替身！', '隐身5秒（受击现身）+ 高爆黄瓜替身！', '#5cd68d');
+    } else if (id === 'raana') {
+      // Raana: Forward 9m Fan Slash (45 dmg) + Reset Dash CD!
+      p.dashCd = 0;
+      const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+      this.effects.addSwordSlashArc(p.pos.clone().addScaledVector(fwd, 2.2).add(new THREE.Vector3(0, 1.1, 0)), p.yaw, false, 0x6be5c5);
+      this.effects.addShockwave(p.pos.clone().addScaledVector(fwd, 3.0), 0x6be5c5, 9, 0.45);
+      if (this.ai && this.ai.group.position.distanceTo(p.pos) <= 9) this._damageAI(45);
+      for (const [pid, rp] of this.remotePlayers.entries()) {
+        if (rp.inMatch && !(this.format === 'team' && rp.team === this.myTeam) && rp.group.position.distanceTo(p.pos) <= 9) {
+          this._wsSend({ type: 'damage', target: pid, amount: 45 });
+        }
+      }
+      this._announce('🐱 抹茶猫猫乱舞！', '前方9m高爆音刃 + 冲刺冷却立即刷新！', '#6be5c5');
     }
   }
 
@@ -2474,6 +2657,8 @@ class DaBaoGeGame {
     if (p.invisTimer > 0) p.invisTimer = Math.max(0, p.invisTimer - dt);
     if (p.shieldTimer > 0) p.shieldTimer = Math.max(0, p.shieldTimer - dt);
     if (p.frostSkillTimer > 0) p.frostSkillTimer = Math.max(0, p.frostSkillTimer - dt);
+    if (p.anonBoostTimer > 0) p.anonBoostTimer = Math.max(0, p.anonBoostTimer - dt);
+    if (p.sakikoDomainTimer > 0) p.sakikoDomainTimer = Math.max(0, p.sakikoDomainTimer - dt);
     if (p.healGlowTimer > 0) p.healGlowTimer = Math.max(0, p.healGlowTimer - dt);
     if (p.hpDeltaTimer > 0) {
       p.hpDeltaTimer = Math.max(0, p.hpDeltaTimer - dt);
@@ -2524,8 +2709,9 @@ class DaBaoGeGame {
     const moveDir = this._getMoveDir();
     p.bodyYaw = p.yaw;
 
-    // 0.75x normal speed, 1.0x holding Longsword, 0.4x when Prone!
+    // 0.75x normal speed, 1.0x holding Longsword, 0.4x when Prone, +35% during Anon Boost!
     let spd = p.hero.speed * (p.isProne ? 0.4 : p.slot === 3 ? 1.0 : 0.75);
+    if (p.anonBoostTimer > 0) spd *= 1.35;
     if (p.ghostMode) spd = p.hero.speed * 1.4;
     if (this.isAiming) spd *= 0.55;
 
