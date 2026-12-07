@@ -422,55 +422,126 @@ export class GiantDormArena {
       this.pickups.push({ mesh: g, pos: pos.clone(), active: true, respawnTimer: 0 });
     }
 
-    // Special Weapon Pickups (RPG, Shotgun, Gatling)
-    const specialSpots = [
-      { pos: new THREE.Vector3(-10, 0.8, -10), kinds: ['rpg', 'shotgun', 'gatling'] },
-      { pos: new THREE.Vector3(10, 0.8, 10), kinds: ['gatling', 'rpg', 'shotgun'] },
-      { pos: new THREE.Vector3(0, 6.3, -30), kinds: ['rpg', 'gatling'] },
-      { pos: new THREE.Vector3(0, 6.3, 30), kinds: ['shotgun', 'rpg'] },
-    ];
-    for (const sp of specialSpots) {
-      const kind = sp.kinds[Math.floor(Math.random() * sp.kinds.length)];
-      const mesh = this._buildSpecialWeaponMesh(kind);
-      mesh.position.copy(sp.pos);
-      this.group.add(mesh);
-      this.weaponPickups.push({ kind, mesh, pos: sp.pos.clone(), active: true, respawnTimer: 0 });
+    // Special Weapon Pickups (2 slots, hidden at start, 1 random type every 30s!)
+    this.weaponCycleTimer = 30.0;
+    for (let i = 0; i < 2; i++) {
+      const container = new THREE.Group();
+      const subMeshes = {
+        rpg: this._buildSpecialWeaponMesh('rpg'),
+        shotgun: this._buildSpecialWeaponMesh('shotgun'),
+        gatling: this._buildSpecialWeaponMesh('gatling'),
+      };
+      container.add(subMeshes.rpg, subMeshes.shotgun, subMeshes.gatling);
+      container.visible = false;
+      this.group.add(container);
+      this.weaponPickups.push({ kind: 'rpg', mesh: container, subMeshes, pos: new THREE.Vector3(0, 0.8, 0), active: false });
     }
 
-    // Drivable & Attackable Vehicles (Tank, Jet, Armored Car)
+    // Drivable & Attackable Vehicles (hidden at start, 1 random vehicle every 60s, HP = 10x player!)
+    this.vehicleCycleTimer = 60.0;
     const vehDefs = [
-      { id: 'veh_tank', kind: 'tank', label: '重型坦克', pos: new THREE.Vector3(-25, 0, -10), maxHp: 260 },
-      { id: 'veh_jet', kind: 'jet', label: '武装战机', pos: new THREE.Vector3(25, 0, 10), maxHp: 180 },
-      { id: 'veh_apc', kind: 'apc', label: '突击装甲车', pos: new THREE.Vector3(0, 0, -11), maxHp: 220 },
+      { id: 'veh_tank', kind: 'tank', label: '重型坦克' },
+      { id: 'veh_jet', kind: 'jet', label: '武装战机' },
+      { id: 'veh_apc', kind: 'apc', label: '突击装甲车' },
     ];
     for (const vd of vehDefs) {
       const mesh = this.buildVehicleMesh(vd.kind);
-      mesh.position.copy(vd.pos);
+      mesh.visible = false;
       this.group.add(mesh);
       this.vehicles.push({
         id: vd.id,
         kind: vd.kind,
         label: vd.label,
         mesh,
-        spawnPos: vd.pos.clone(),
-        pos: vd.pos.clone(),
+        pos: new THREE.Vector3(0, 0, 0),
         yaw: 0,
-        hp: vd.maxHp,
-        maxHp: vd.maxHp,
+        hp: 1000,
+        maxHp: 1000,
+        active: false,
         occupiedBy: null,
-        respawnTimer: 0,
       });
     }
   }
 
-  _randomOpenFloorPos() {
-    for (let t = 0; t < 20; t++) {
-      const x = (Math.random() - 0.5) * 76;
-      const z = (Math.random() - 0.5) * 62;
-      if (Math.abs(x) < 8 && Math.abs(z) < 6) continue;
-      return new THREE.Vector3(x, 0.65, z);
+  _randomOpenFloorPos(yVal = 0.65, clearance = 2.5) {
+    for (let t = 0; t < 40; t++) {
+      const x = (Math.random() - 0.5) * 84;
+      const z = (Math.random() - 0.5) * 68;
+      if (Math.abs(x) < 9 && Math.abs(z) < 7) continue;
+      let blocked = false;
+      for (const box of this.colliders) {
+        if (x + clearance > box.min.x && x - clearance < box.max.x && z + clearance > box.min.z && z - clearance < box.max.z && box.min.y < 3.5) {
+          blocked = true;
+          break;
+        }
+      }
+      if (!blocked) return new THREE.Vector3(x, yVal, z);
     }
-    return new THREE.Vector3(0, 0.65, 12);
+    return new THREE.Vector3(0, yVal, 22);
+  }
+
+  resetMatchSpawns(modeMaxHp = 100) {
+    this.sniperCycleTimer = 30.0;
+    this.weaponCycleTimer = 30.0;
+    this.vehicleCycleTimer = 60.0;
+    this.refreshSnipers();
+    for (const wp of this.weaponPickups) {
+      wp.active = false;
+      wp.mesh.visible = false;
+    }
+    for (const vh of this.vehicles) {
+      vh.active = false;
+      vh.occupiedBy = null;
+      vh.hp = modeMaxHp * 10;
+      vh.maxHp = modeMaxHp * 10;
+      vh.mesh.visible = false;
+    }
+  }
+
+  refreshWeapons() {
+    this.weaponCycleTimer = 30.0;
+    const kinds = ['rpg', 'shotgun', 'gatling'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const count = Math.random() < 0.5 ? 1 : 2;
+    for (let i = 0; i < this.weaponPickups.length; i++) {
+      const wp = this.weaponPickups[i];
+      if (i < count) {
+        wp.kind = kind;
+        for (const [k, sm] of Object.entries(wp.subMeshes)) sm.visible = (k === kind);
+        wp.pos.copy(this._randomOpenFloorPos(0.85, 1.5));
+        wp.mesh.position.copy(wp.pos);
+        wp.active = true;
+        wp.mesh.visible = true;
+      } else {
+        wp.active = false;
+        wp.mesh.visible = false;
+      }
+    }
+    const label = kind === 'rpg' ? '🚀 高爆火箭筒' : kind === 'shotgun' ? '💥 重型散弹枪' : '🔥 加特林机枪';
+    return { kind, label, count };
+  }
+
+  refreshVehicles(modeMaxHp = 100) {
+    this.vehicleCycleTimer = 60.0;
+    // Keep any occupied vehicle alive; otherwise hide unoccupied ones and spawn 1 random vehicle
+    for (const vh of this.vehicles) {
+      if (!vh.occupiedBy) {
+        vh.active = false;
+        vh.mesh.visible = false;
+      }
+    }
+    const candidates = this.vehicles.filter((v) => !v.occupiedBy);
+    if (candidates.length === 0) return null;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    picked.maxHp = modeMaxHp * 10;
+    picked.hp = picked.maxHp;
+    picked.pos.copy(this._randomOpenFloorPos(0.0, 3.2));
+    picked.yaw = Math.random() * Math.PI * 2;
+    picked.mesh.position.copy(picked.pos);
+    picked.mesh.rotation.set(0, picked.yaw, 0);
+    picked.active = true;
+    picked.mesh.visible = true;
+    return picked.label;
   }
 
   setLobbyMode(inLobby) {
@@ -478,7 +549,7 @@ export class GiantDormArena {
     for (const sn of this.snipers) sn.mesh.visible = !inLobby && sn.active;
     for (const wp of this.weaponPickups) wp.mesh.visible = !inLobby && wp.active;
     for (const mk of this.medkits) mk.mesh.visible = !inLobby && mk.active;
-    for (const vh of this.vehicles) vh.mesh.visible = !inLobby && vh.respawnTimer <= 0;
+    for (const vh of this.vehicles) vh.mesh.visible = !inLobby && vh.active;
   }
 
   setPickupsVisible(visible) {
@@ -505,7 +576,7 @@ export class GiantDormArena {
     return labels;
   }
 
-  update(dt, time, pickupsEnabled, inLobby = false) {
+  update(dt, time, pickupsEnabled, inLobby = false, modeMaxHp = 100) {
     if (this.fanGroup) this.fanGroup.rotation.y += dt * 2.2;
     if (inLobby) {
       this.setLobbyMode(true);
@@ -525,18 +596,28 @@ export class GiantDormArena {
       }
     }
 
+    let weaponRefreshed = null;
+    this.weaponCycleTimer -= dt;
+    if (this.weaponCycleTimer <= 0) {
+      weaponRefreshed = this.refreshWeapons();
+    }
     for (const wp of this.weaponPickups) {
-      if (!wp.active) {
-        wp.respawnTimer -= dt;
-        if (wp.respawnTimer <= 0) {
-          wp.active = true;
-          wp.mesh.visible = true;
-        }
-      } else {
+      if (wp.active) {
         wp.mesh.visible = true;
         wp.mesh.rotation.y += dt * 1.5;
         wp.mesh.position.y = wp.pos.y + Math.sin(time * 2.6 + wp.pos.z) * 0.14;
+      } else {
+        wp.mesh.visible = false;
       }
+    }
+
+    let vehicleRefreshed = null;
+    this.vehicleCycleTimer -= dt;
+    if (this.vehicleCycleTimer <= 0) {
+      vehicleRefreshed = this.refreshVehicles(modeMaxHp);
+    }
+    for (const vh of this.vehicles) {
+      vh.mesh.visible = vh.active;
     }
 
     for (const mk of this.medkits) {
@@ -567,24 +648,9 @@ export class GiantDormArena {
       }
     }
 
-    for (const vh of this.vehicles) {
-      if (vh.respawnTimer > 0) {
-        vh.respawnTimer -= dt;
-        vh.mesh.visible = false;
-        if (vh.respawnTimer <= 0) {
-          vh.hp = vh.maxHp;
-          vh.pos.copy(vh.spawnPos);
-          vh.yaw = 0;
-          vh.occupiedBy = null;
-          vh.mesh.position.copy(vh.pos);
-          vh.mesh.rotation.set(0, 0, 0);
-          vh.mesh.visible = true;
-        }
-      } else {
-        vh.mesh.visible = true;
-      }
+    if (sniperRefreshed || weaponRefreshed || vehicleRefreshed) {
+      return { sniperRefreshed, weaponRefreshed, vehicleRefreshed };
     }
-
-    return sniperRefreshed;
+    return null;
   }
 }

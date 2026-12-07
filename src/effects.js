@@ -202,6 +202,14 @@ export class EffectsManager {
     this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.5, 0)), colorInt, 12, 7.5);
   }
 
+  addMegaCannonExplosion(pos, colorInt = 0xff6b1a, radius = 9.5) {
+    this.addHugeExplosion(pos, colorInt, radius);
+    this.addShockwave(pos, 0xffd447, radius * 1.35, 0.62);
+    this.addShockwave(pos, 0xff3b1f, radius * 1.05, 0.50);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xffdd55, 28, 16);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x2a2a2a, 18, 9);
+  }
+
   addCryoDome(pos, radius = 6.5, duration = 7.0) {
     const geo = new THREE.IcosahedronGeometry(radius, 2);
     const mat = new THREE.MeshBasicMaterial({
